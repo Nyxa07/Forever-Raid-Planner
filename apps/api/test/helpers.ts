@@ -2,7 +2,7 @@ import { buildApp } from '../src/app.ts';
 import type { BlizzardCharacter, BlizzardClient } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
 
-export const WEB = 'http://localhost:8000';
+export const WEB = 'http://localhost:8100';
 
 export function character(id: number, over: Partial<BlizzardCharacter> = {}): BlizzardCharacter {
   return {

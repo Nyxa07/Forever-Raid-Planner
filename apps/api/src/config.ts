@@ -4,8 +4,8 @@ import { z } from 'zod';
 const envSchema = z.object({
   CLIENT_ID: z.string().min(1),
   CLIENT_SECRET: z.string().min(1),
-  API_PORT: z.coerce.number().int().default(4000),
-  WEB_PORT: z.coerce.number().int().default(8000),
+  API_PORT: z.coerce.number().int().default(4100),
+  WEB_PORT: z.coerce.number().int().default(8100),
   BNET_REGION: z.enum(['eu', 'us', 'kr', 'tw']).default('eu'),
   DATABASE_PATH: z.string().default('./data/app.db'),
 });

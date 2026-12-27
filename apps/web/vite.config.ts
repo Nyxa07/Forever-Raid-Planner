@@ -11,9 +11,9 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     server: {
       host: 'localhost',
-      port: Number(env.WEB_PORT || 8000),
+      port: Number(env.WEB_PORT || 8100),
       strictPort: true,
-      proxy: { '/api': `http://localhost:${env.API_PORT || 4000}` },
+      proxy: { '/api': `http://localhost:${env.API_PORT || 4100}` },
     },
   };
 });

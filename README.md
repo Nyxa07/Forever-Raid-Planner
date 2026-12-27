@@ -9,11 +9,11 @@ répartit les inscrits en groupes.
 Prérequis : Node 24.
 
 1. Créer un client sur le [portail développeur Battle.net](https://community.developer.battle.net/access/clients),
-   avec `http://localhost:4000/auth/callback` comme Redirect URL.
+   avec `http://localhost:4100/auth/callback` comme Redirect URL.
 2. Copier `.env.example` vers `.env` et y renseigner `CLIENT_ID` et `CLIENT_SECRET`.
 3. `npm install`, puis `npm run dev`.
 
-L'app est sur http://localhost:8000 et l'API sur http://localhost:4000. Si un port est pris, changer
+L'app est sur http://localhost:8100 et l'API sur http://localhost:4100. Si un port est pris, changer
 `WEB_PORT` ou `API_PORT` dans `.env` (changer `API_PORT` impose de mettre à jour la Redirect URL).
 
 ## Commandes

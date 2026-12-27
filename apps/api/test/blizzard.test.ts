@@ -8,7 +8,7 @@ function clientFor(routes: Record<string, unknown>) {
     clientId: 'id',
     clientSecret: 'secret',
     region: 'eu',
-    redirectUri: 'http://localhost:4000/auth/callback',
+    redirectUri: 'http://localhost:4100/auth/callback',
     fetch: async (input) => {
       const url = new URL(String(input));
       calls.push(decodeURIComponent(url.pathname) + url.search);
