@@ -51,12 +51,15 @@ interface Player {
   name: string;
   surname: string;
   classId: ClassId;
-  /** Sans rôle, le joueur n'est inscrit nulle part : il découvre l'app par le lien d'un raid. */
+  /** Sans rôle, le joueur n'est inscrit nulle part : il découvre l'app sans avoir répondu. */
   role?: Role;
   attendance?: Attendance;
   comment?: string;
   alt?: ClassId;
+  outsider?: boolean;
 }
+
+const GUILD = { guildId: 1, guildName: 'Les Veilleurs' };
 
 const PLAYERS: [Player, ...Player[]] = [
   // Le premier est l'officier : il crée les raids.
@@ -139,6 +142,7 @@ const PLAYERS: [Player, ...Player[]] = [
   },
   { pseudo: 'Dodo', name: 'Pip', surname: 'Songe', classId: 4, role: 'dps', attendance: 'absent' },
   { pseudo: 'Nouveau', name: 'Ulric', surname: 'Premierpas', classId: 1, alt: 8 },
+  { pseudo: 'Étranger', name: 'Vagn', surname: 'Lointain', classId: 4, outsider: true },
 ];
 
 function character(id: number, player: Player, classId: ClassId, surname: string) {
@@ -154,6 +158,7 @@ function character(id: number, player: Player, classId: ClassId, surname: string
     raceName,
     faction: 'ALLIANCE',
     rulesetName: 'Normal',
+    ...(player.outsider ? { guildId: null, guildName: null } : GUILD),
   } satisfies BlizzardCharacter;
 }
 
@@ -246,7 +251,12 @@ function seed(db: Db, now: Date): string {
   const officerId = members[0]?.userId ?? 0;
 
   const openRaid = (input: Pick<RaidInput, 'title' | 'startsAt' | 'description'>, at: Date) => {
-    const id = createRaid(db, officerId, { instance: 'hyjal-summit', groupSize: 20, ...input }, at);
+    const id = createRaid(
+      db,
+      officerId,
+      { instance: 'hyjal-summit', groupSize: 20, guildId: GUILD.guildId, ...input },
+      at,
+    );
     for (const { userId, main, role, attendance = 'present', comment = '' } of members) {
       if (role) saveSignup(db, id, userId, { characterId: main.id, role, attendance, comment }, at);
     }
@@ -280,9 +290,10 @@ function seed(db: Db, now: Date): string {
 
 /** Tient lieu de page d'autorisation Battle.net. */
 function authorizePage(state: string): string {
-  const items = accounts.map(({ id, pseudo, main, role }, i) => {
+  const items = accounts.map(({ id, pseudo, main, role, outsider }, i) => {
     const query = new URLSearchParams({ code: id, state }).toString().replace('&', '&amp;');
-    const label = i === 0 ? 'officier' : role ? ROLE_LABELS[role] : 'pas encore inscrit';
+    const unanswered = outsider ? 'hors guilde' : 'pas encore inscrit';
+    const label = i === 0 ? 'officier' : role ? ROLE_LABELS[role] : unanswered;
     return `<li><a href="/auth/callback?${query}">${pseudo}</a> <small>${main.name} ${main.surname}, ${main.className}, ${label}</small></li>`;
   });
   return `<!doctype html>

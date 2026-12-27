@@ -4,7 +4,7 @@ import { classColor } from '../lib/colors.ts';
 
 const VARIANTS = {
   primary: 'bg-accent text-ink hover:brightness-110',
-  secondary: 'border border-line bg-raised hover:border-muted',
+  secondary: 'border border-line bg-raised text-text hover:border-muted',
   danger: 'border border-danger/50 text-danger hover:bg-danger/10',
 };
 

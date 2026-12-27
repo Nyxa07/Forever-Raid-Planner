@@ -56,6 +56,31 @@ describe('client Blizzard', () => {
     expect(calls[0]).toContain('namespace=profile-forever-eu');
   });
 
+  it('lit la guilde sur la fiche de chaque personnage, sans la confondre avec une panne', async () => {
+    const slugs = ['en-guilde', 'sans-guilde', 'sans-fiche', 'en-panne'];
+    const profile = {
+      ...listed,
+      character_class: listed.playable_class,
+      race: listed.playable_race,
+    };
+    const { client } = clientFor({
+      '/profile/user/wow': {
+        wow_accounts: [{ characters: slugs.map((slug, id) => ({ ...listed, id, slug })) }],
+      },
+      '/profile/wow/character/en-guilde': { ...profile, guild: { id: 5, name: 'Veilleurs' } },
+      '/profile/wow/character/sans-guilde': profile,
+      '/profile/wow/character/en-panne': 500,
+    });
+    const { characters, complete } = await client.accountCharacters('jeton');
+    expect(complete).toBe(true);
+    expect(characters.map((c) => [c.guildId, c.guildName])).toEqual([
+      [5, 'Veilleurs'],
+      [null, null],
+      [null, null],
+      [undefined, undefined],
+    ]);
+  });
+
   it('distingue un personnage introuvable d’une panne', async () => {
     const { client } = clientFor({ '/profile/wow/character/en-panne': 500 });
     expect(await client.character('inconnu-x')).toBeNull();

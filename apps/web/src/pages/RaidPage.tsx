@@ -1,6 +1,7 @@
 import { formatParis, INSTANCES, type RaidDetail } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
+import { GuildOnly } from '../components/raid/GuildOnly.tsx';
 import { ManagerActions } from '../components/raid/ManagerActions.tsx';
 import { Managers } from '../components/raid/Managers.tsx';
 import { MySignup } from '../components/raid/MySignup.tsx';
@@ -10,13 +11,14 @@ import { RaidBadges } from '../components/raid/RaidBadges.tsx';
 import { SignupList } from '../components/raid/SignupList.tsx';
 import { LoadState } from '../components/ui.tsx';
 import { meQuery } from '../lib/api.ts';
-import { raidQuery } from '../lib/raids.ts';
+import { isGuildOnly, raidQuery } from '../lib/raids.ts';
 
 export function RaidPage() {
   const { id = '' } = useParams();
   const query = useQuery(raidQuery(id));
   const myUserId = useQuery(meQuery).data?.id;
   const raid = query.data;
+  if (isGuildOnly(query.error)) return <GuildOnly raidId={id} message={query.error.message} />;
   if (!raid) return <LoadState query={query} />;
 
   const mine = raid.signups.find((signup) => signup.userId === myUserId) ?? null;
@@ -30,6 +32,11 @@ export function RaidPage() {
       {raid.isManager && <Managers raid={raid} myUserId={myUserId} />}
     </div>
   );
+}
+
+function visibility({ guildId, guildName }: RaidDetail): string {
+  if (guildId === null) return 'Ouvert à toute personne ayant le lien';
+  return guildName ? `Réservé à la guilde « ${guildName} »` : 'Réservé à une guilde';
 }
 
 function RaidHeader({ raid }: { raid: RaidDetail }) {
@@ -46,6 +53,7 @@ function RaidHeader({ raid }: { raid: RaidDetail }) {
         <PresentCount raid={raid} /> · Organisé par{' '}
         {raid.managers.map((manager) => manager.name).join(', ')}
       </p>
+      <p className="text-sm text-muted">{visibility(raid)}</p>
       {raid.description && (
         <p className="max-w-prose whitespace-pre-line wrap-anywhere">{raid.description}</p>
       )}

@@ -10,6 +10,9 @@ export type Me = z.infer<typeof meSchema>;
 export const factionSchema = z.enum(['ALLIANCE', 'HORDE', 'NEUTRAL']);
 export type Faction = z.infer<typeof factionSchema>;
 
+export const guildSchema = z.object({ id: z.number().int(), name: z.string() });
+export type Guild = z.infer<typeof guildSchema>;
+
 export const characterSchema = z.object({
   id: z.number().int(),
   /** Prénom et nom : « Luvia Stav ». Forever n'a pas de royaumes. */
@@ -21,6 +24,8 @@ export const characterSchema = z.object({
   faction: factionSchema,
   /** PvP, Normal, RP ou RP-PvP ; remplace le royaume. */
   rulesetName: z.string().nullable(),
+  /** null sans guilde, ou quand Blizzard ne la donne pas (niveau inférieur à 10). */
+  guild: guildSchema.nullable(),
 });
 export type Character = z.infer<typeof characterSchema>;
 

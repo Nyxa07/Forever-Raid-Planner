@@ -34,6 +34,7 @@ function signup(id: number, role: Role = 'dps', attendance: Attendance = 'presen
       raceName: 'Orc',
       faction: 'HORDE',
       rulesetName: null,
+      guild: null,
     },
     role,
     attendance,

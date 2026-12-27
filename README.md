@@ -1,8 +1,8 @@
 # Forever Raid Planner
 
 Petite app web pour organiser des raids sur World of Warcraft Forever : on crée un raid, on partage
-le lien, les joueurs s'inscrivent avec un personnage de leur compte Battle.net, puis le gestionnaire
-répartit les inscrits en groupes.
+le lien ou on le réserve à sa guilde, les joueurs s'inscrivent avec un personnage de leur compte
+Battle.net, puis le gestionnaire répartit les inscrits en groupes.
 
 ## Démarrer
 

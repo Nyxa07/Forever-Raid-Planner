@@ -13,6 +13,8 @@ export const raidInputSchema = z.object({
   startsAt: z.iso.datetime(),
   groupSize: z.number().int().min(LIMITS.groupSize.min).max(LIMITS.groupSize.max),
   description: z.string().trim().max(LIMITS.description).default(''),
+  /** Guilde à laquelle le raid est réservé ; null l'ouvre à toute personne ayant le lien. */
+  guildId: z.number().int().nullable(),
 });
 export type RaidInput = z.infer<typeof raidInputSchema>;
 
@@ -82,6 +84,9 @@ export type RaidSummary = z.infer<typeof raidSummarySchema>;
 
 export const raidDetailSchema = raidSummarySchema.extend({
   description: z.string(),
+  guildId: z.number().int().nullable(),
+  /** null si le raid est ouvert, ou si plus aucun personnage connu n'est dans cette guilde. */
+  guildName: z.string().nullable(),
   /** Vrai si l'utilisateur peut encore s'inscrire ou modifier son inscription. */
   signupsOpen: z.boolean(),
   isOwner: z.boolean(),

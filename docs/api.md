@@ -26,10 +26,17 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 
 ## Règles
 
-**Accès.** L'identifiant d'un raid est aléatoire (au moins 96 bits) : toute personne connectée qui a
-le lien voit le raid. `GET /api/raids` ne renvoie que les raids gérés par l'utilisateur ou auxquels
-il est inscrit, à venir ou passés depuis moins de 30 jours, du plus proche au plus lointain puis les
-passés du plus récent au plus ancien. Un raid inconnu donne 404 `not_found`.
+**Accès.** `guildId` réserve un raid à une guilde ; null l'ouvre à toute personne connectée qui a le
+lien, dont l'identifiant est aléatoire (au moins 96 bits). Un raid réservé donne 403 `guild_only` à
+qui n'a aucun personnage dans la guilde, sauf à ses gestionnaires et à ses inscrits. On ne le réserve
+qu'à une guilde dont on fait partie (400 `unknown_guild`). Un raid inconnu donne 404 `not_found`.
+
+**Liste.** `GET /api/raids` renvoie les raids gérés ou rejoints, à venir ou passés depuis moins de 30
+jours, et les raids à venir réservés aux guildes de l'utilisateur ; du plus proche au plus lointain,
+puis les passés du plus récent au plus ancien.
+
+**Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Un
+personnage de niveau inférieur à 10 n'a pas de fiche, donc pas de guilde connue.
 
 **Gestionnaires.** Le créateur est propriétaire et gestionnaire. Il peut nommer d'autres
 gestionnaires parmi les inscrits (400 `not_signed_up` sinon). Il ne peut pas être retiré

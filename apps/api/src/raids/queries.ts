@@ -2,7 +2,7 @@ import type { RaidDetail, RaidSummary, Roster } from '@frp/shared';
 import { and, count, eq, gt, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { displayName } from '../auth/sessions.ts';
 import { equipmentUnavailable } from '../characters/equipment.ts';
-import { toCharacterDto } from '../characters/store.ts';
+import { findGuildName, toCharacterDto } from '../characters/store.ts';
 import type { DbOrTx } from '../db/index.ts';
 import {
   characters,
@@ -53,14 +53,17 @@ function toSummaries(db: DbOrTx, list: RaidAccess[]): RaidSummary[] {
   }));
 }
 
-/** Raids gérés ou rejoints : à venir du plus proche au plus lointain, puis passés récents. */
+/**
+ * Raids gérés ou rejoints, et raids à venir de ses guildes : à venir du plus proche au plus lointain,
+ * puis passés récents.
+ */
 export function listRaids(db: DbOrTx, userId: number, now: Date): RaidSummary[] {
-  const { query, isManager } = raidsSeenBy(db, userId);
+  const { query, isManager, isGuildmate } = raidsSeenBy(db, userId);
   const list = query
     .where(
       and(
         gt(raids.startsAt, new Date(now.getTime() - LISTED_AFTER_MS)),
-        or(isManager, isNotNull(signups.id)),
+        or(isManager, isNotNull(signups.id), and(isGuildmate, gt(raids.startsAt, now))),
       ),
     )
     .orderBy(lte(raids.startsAt, now), sql`abs(${raids.startsAt} - ${now.getTime()})`)
@@ -75,6 +78,8 @@ export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): 
   return {
     ...summary,
     description: raid.description,
+    guildId: raid.guildId,
+    guildName: raid.guildId === null ? null : findGuildName(db, raid.guildId),
     signupsOpen: signupsOpen(raid, now),
     isOwner,
     managers: listManagers(db, raid),

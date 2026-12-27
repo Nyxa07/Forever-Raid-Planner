@@ -8,7 +8,8 @@ it('rafraîchit les personnages retrouvés et efface les données trop anciennes
   const blizzard = fakeBlizzard({ 7: [character(1), character(2)], 8: [character(3)] });
   // 1 existe toujours ; le nom de 2 a été repris par un autre personnage ; 3 est introuvable.
   blizzard.character = async (slug) => {
-    if (slug === 'perso1-test') return character(1, { level: 61 });
+    if (slug === 'perso1-test')
+      return character(1, { level: 61, guildId: 5, guildName: 'Veilleurs' });
     if (slug === 'perso2-test') return character(99);
     return null;
   };
@@ -24,8 +25,8 @@ it('rafraîchit les personnages retrouvés et efface les données trop anciennes
 
   blizzard.character = async () => Promise.reject(new Error('panne'));
   await runMaintenance(db, blizzard, days(start, 30), onError);
-  expect(errors).toHaveLength(2);
-  expect(await db.query.characters.findMany()).toMatchObject([{ id: 1, level: 61 }]);
+  expect(errors).toHaveLength(3);
+  expect(await db.query.characters.findMany()).toMatchObject([{ id: 1, level: 61, guildId: 5 }]);
   expect((await db.query.users.findMany()).map((u) => u.battletag)).toEqual([null, null]);
   expect(await db.query.sessions.findMany()).toEqual([]);
 });

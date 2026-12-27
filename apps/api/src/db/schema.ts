@@ -39,6 +39,8 @@ export const characters = sqliteTable(
     raceName: text('race_name').notNull(),
     faction: text('faction').$type<Faction>().notNull(),
     rulesetName: text('ruleset_name'),
+    guildId: integer('guild_id'),
+    guildName: text('guild_name'),
     refreshedAt: timestamp('refreshed_at').notNull(),
   },
   (t) => [index('characters_user_idx').on(t.userId)],
@@ -55,6 +57,8 @@ export const raids = sqliteTable('raids', {
   startsAt: timestamp('starts_at').notNull(),
   groupSize: integer('group_size').notNull(),
   description: text('description').notNull().default(''),
+  /** Guilde à laquelle le raid est réservé. Son nom se lit sur les personnages qui en font partie. */
+  guildId: integer('guild_id'),
   status: text('status').$type<RaidStatus>().notNull().default('open'),
   rosterPublished: integer('roster_published', { mode: 'boolean' }).notNull().default(false),
   rosterVersion: integer('roster_version').notNull().default(0),

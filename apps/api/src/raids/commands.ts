@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { RaidInput, RaidPatch, RosterInput, SignupInput } from '@frp/shared';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { isInGuild } from '../characters/store.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, groupMembers, groups, raidManagers, raids, signups } from '../db/schema.ts';
 import { badRequest, conflict } from '../errors.ts';
@@ -17,10 +18,18 @@ function requireFuture(startsAt: Date, now: Date) {
   if (hasStarted(startsAt, now)) throw badRequest('past_date', 'La date du raid est déjà passée');
 }
 
+/** On ne réserve un raid qu'à une guilde dont on fait partie. */
+function requireOwnGuild(db: DbOrTx, userId: number, guildId: number | null) {
+  if (guildId !== null && !isInGuild(db, userId, guildId)) {
+    throw badRequest('unknown_guild', "Aucun de tes personnages n'est dans cette guilde");
+  }
+}
+
 /** Crée un raid et renvoie son identifiant. */
 export function createRaid(db: Db, ownerId: number, input: RaidInput, now: Date): string {
   const startsAt = new Date(input.startsAt);
   requireFuture(startsAt, now);
+  requireOwnGuild(db, ownerId, input.guildId);
   const id = randomBytes(16).toString('base64url');
   db.insert(raids)
     .values({ ...input, id, ownerId, startsAt })
@@ -34,6 +43,10 @@ export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPa
     const startsAt = patch.startsAt ? new Date(patch.startsAt) : raid.startsAt;
     // Renvoyer la date d'origine n'est pas déplacer le raid : un raid passé reste modifiable.
     if (startsAt.getTime() !== raid.startsAt.getTime()) requireFuture(startsAt, now);
+    // De même pour la guilde, dont ce gestionnaire ne fait pas forcément partie.
+    if (patch.guildId !== undefined && patch.guildId !== raid.guildId) {
+      requireOwnGuild(tx, userId, patch.guildId);
+    }
     tx.update(raids)
       .set({ ...patch, startsAt })
       .where(eq(raids.id, raidId))

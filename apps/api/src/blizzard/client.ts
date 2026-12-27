@@ -13,6 +13,9 @@ export interface BlizzardCharacter {
   raceName: string;
   faction: Faction;
   rulesetName: string | null;
+  /** null sans guilde ; absent quand la guilde n'a pas pu être lue. */
+  guildId?: number | null;
+  guildName?: string | null;
 }
 
 export interface CharacterList {
@@ -74,7 +77,11 @@ const baseCharacter = z.object({
   ruleset: z.object({ name: z.string().nullish() }).nullish(),
 });
 const listedCharacter = baseCharacter.extend({ playable_class: named, playable_race: named });
-const profileCharacter = baseCharacter.extend({ character_class: named, race: named });
+const profileCharacter = baseCharacter.extend({
+  character_class: named,
+  race: named,
+  guild: z.object({ id: z.number(), name: z.string() }).nullish(),
+});
 
 const equipped = z.object({
   item: z.object({ id: z.number() }),
@@ -226,7 +233,36 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     return item?.level ?? null;
   }
 
+  async function character(slug: string): Promise<BlizzardCharacter | null> {
+    const body = await get(`/profile/wow/character/${encodeURIComponent(slug)}`, 'profile-forever');
+    if (!body) return null;
+    const parsed = profileCharacter.safeParse(body);
+    if (!parsed.success) throw new BlizzardError('Fiche personnage au format inattendu', null);
+    const { character_class, race, guild } = parsed.data;
+    return {
+      ...toCharacter(parsed.data, character_class, race),
+      guildId: guild?.id ?? null,
+      guildName: guild?.name ?? null,
+    };
+  }
+
+  /** Complète un personnage par sa guilde, lue sur sa fiche. Une panne la laisse inconnue. */
+  async function withGuild(listed: BlizzardCharacter): Promise<BlizzardCharacter> {
+    try {
+      const profile = await character(listed.slug);
+      return {
+        ...listed,
+        guildId: profile?.guildId ?? null,
+        guildName: profile?.guildName ?? null,
+      };
+    } catch {
+      return listed;
+    }
+  }
+
   return {
+    character,
+
     authorizeUrl(state) {
       const query = new URLSearchParams({
         client_id: clientId,
@@ -265,21 +301,12 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         })
         .parse(body);
       const entries = wow_accounts.flatMap((a) => a.characters);
-      const characters = keepValid(listedCharacter, entries).map((c) =>
-        toCharacter(c, c.playable_class, c.playable_race),
+      const characters = await Promise.all(
+        keepValid(listedCharacter, entries).map((c) =>
+          withGuild(toCharacter(c, c.playable_class, c.playable_race)),
+        ),
       );
       return { characters, complete: entries.length > 0 && characters.length === entries.length };
-    },
-
-    async character(slug) {
-      const body = await get(
-        `/profile/wow/character/${encodeURIComponent(slug)}`,
-        'profile-forever',
-      );
-      if (!body) return null;
-      const parsed = profileCharacter.safeParse(body);
-      if (!parsed.success) throw new BlizzardError('Fiche personnage au format inattendu', null);
-      return toCharacter(parsed.data, parsed.data.character_class, parsed.data.race);
     },
 
     async equipment(slug) {

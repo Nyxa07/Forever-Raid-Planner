@@ -18,7 +18,7 @@ export function RaidsPage() {
           </Link>
         }
       >
-        Mes raids
+        Raids
       </PageTitle>
       {query.data ? <RaidLists raids={query.data} /> : <LoadState query={query} />}
     </>
@@ -29,8 +29,8 @@ function RaidLists({ raids }: { raids: RaidSummary[] }) {
   if (raids.length === 0) {
     return (
       <Notice>
-        Aucun raid pour l'instant. Crée le tien et partage son lien, ou ouvre le lien qu'un
-        organisateur t'a envoyé : le raid apparaîtra ici dès ton inscription.
+        Aucun raid pour l'instant. Ceux de ta guilde apparaîtront ici. Tu peux aussi créer le tien,
+        ou ouvrir le lien qu'un organisateur t'a envoyé.
       </Notice>
     );
   }

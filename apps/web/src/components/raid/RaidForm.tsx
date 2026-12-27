@@ -1,5 +1,6 @@
 import {
   fromParisInput,
+  type Guild,
   INSTANCE_IDS,
   INSTANCES,
   type InstanceId,
@@ -16,7 +17,7 @@ const defaultTitle = (instance: InstanceId) =>
   instance === 'other' ? '' : INSTANCES[instance].name;
 
 /** Les valeurs de départ ne sont lues qu'à l'ouverture : un rechargement n'écrase pas la saisie. */
-function useRaidFields(initial?: RaidInput) {
+function useRaidFields(guilds: Guild[], initial?: RaidInput) {
   const instance = initial?.instance ?? INSTANCE_IDS[0];
   const [fields, setFields] = useState({
     title: initial?.title ?? defaultTitle(instance),
@@ -24,6 +25,7 @@ function useRaidFields(initial?: RaidInput) {
     startsAt: initial ? toParisInput(initial.startsAt) : '',
     groupSize: String(initial?.groupSize ?? INSTANCES[instance].groupSize),
     description: initial?.description ?? '',
+    guildId: initial ? initial.guildId : (guilds[0]?.id ?? null),
   });
   const set = (changes: Partial<typeof fields>) => setFields({ ...fields, ...changes });
 
@@ -40,6 +42,7 @@ function useRaidFields(initial?: RaidInput) {
 }
 
 export function RaidForm({
+  guilds,
   initial,
   submitLabel,
   cancelTo,
@@ -47,6 +50,8 @@ export function RaidForm({
   error,
   onSubmit,
 }: {
+  /** Guildes proposées ; la première est choisie d'office pour un nouveau raid. */
+  guilds: Guild[];
   initial?: RaidInput;
   submitLabel: string;
   cancelTo: string;
@@ -54,7 +59,7 @@ export function RaidForm({
   error: Error | null;
   onSubmit: (input: RaidInput) => void;
 }) {
-  const { fields, set, chooseInstance } = useRaidFields(initial);
+  const { fields, set, chooseInstance } = useRaidFields(guilds, initial);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -115,6 +120,27 @@ export function RaidForm({
               onChange={(e) => set({ groupSize: e.target.value })}
             />
           </Field>
+        </div>
+        <div className="space-y-1.5">
+          <Field label="Qui peut voir ce raid ?">
+            <select
+              className={inputClass}
+              value={fields.guildId ?? ''}
+              onChange={(e) => set({ guildId: e.target.value ? Number(e.target.value) : null })}
+            >
+              {guilds.map((guild) => (
+                <option key={guild.id} value={guild.id}>
+                  La guilde « {guild.name} »
+                </option>
+              ))}
+              <option value="">Toute personne ayant le lien</option>
+            </select>
+          </Field>
+          <p className="text-sm text-muted">
+            {guilds.length > 0
+              ? "Un raid de guilde apparaît sur l'accueil de ses membres, même sans le lien."
+              : "Pour le réserver à ta guilde, actualise d'abord tes personnages."}
+          </p>
         </div>
         <Field label="Description (facultatif)">
           <textarea

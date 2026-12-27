@@ -9,7 +9,7 @@ import type {
   SignupInput,
 } from '@frp/shared';
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from './api.ts';
+import { api, RequestError } from './api.ts';
 
 export const raidsQuery = queryOptions({
   queryKey: ['raids'],
@@ -33,6 +33,10 @@ export const equipmentQuery = (raidId: string, signup: Signup) =>
     queryFn: () => api<Equipment>(`/raids/${raidId}/signups/${signup.id}/equipment`),
     staleTime: 15 * 60_000,
   });
+
+/** Le raid est réservé à une guilde dont l'utilisateur ne fait pas partie. */
+export const isGuildOnly = (error: unknown): error is RequestError =>
+  error instanceof RequestError && error.code === 'guild_only';
 
 const write = (path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: object) =>
   api<RaidDetail>(`/raids${path}`, method, body);
@@ -61,5 +65,12 @@ export function useRaidMutation<Variables = void>(
   mutationFn: (variables: Variables) => Promise<RaidDetail>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn, onSuccess: (raid) => cacheRaid(queryClient, raid) });
+  return useMutation({
+    mutationFn,
+    onSuccess: (raid) => cacheRaid(queryClient, raid),
+    onError: (error) => {
+      // Accès perdu, par exemple en se retirant d'un raid d'une autre guilde : la page doit le dire.
+      if (isGuildOnly(error)) return queryClient.invalidateQueries({ queryKey: ['raid'] });
+    },
+  });
 }

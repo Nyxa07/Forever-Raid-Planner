@@ -5,9 +5,10 @@ import type { Db } from './db/index.ts';
 import { characters, sessions, users } from './db/schema.ts';
 
 const DAY_MS = 86_400_000;
-const REFRESH_AFTER_DAYS = 14;
+/** Moins d'un jour : chaque passage quotidien relit tout, et suit ainsi les changements de guilde. */
+const REFRESH_AFTER_DAYS = 0.5;
 
-/** Rafraîchit les personnages vieillissants, puis efface toute donnée Blizzard trop ancienne. */
+/** Rafraîchit les personnages, puis efface toute donnée Blizzard trop ancienne. */
 export async function runMaintenance(
   db: Db,
   blizzard: BlizzardClient,

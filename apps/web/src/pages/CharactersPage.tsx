@@ -42,7 +42,7 @@ function CharacterRow({ character: c }: { character: Character }) {
           <ClassName classId={c.classId}>{c.fullName}</ClassName>
         </p>
         <p className="text-sm text-muted">
-          {c.className} · {c.raceName}
+          {[c.className, c.raceName, c.guild && `<${c.guild.name}>`].filter(Boolean).join(' · ')}
         </p>
       </div>
       <div className="shrink-0 text-right text-sm">

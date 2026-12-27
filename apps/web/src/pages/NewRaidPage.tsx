@@ -1,15 +1,21 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { RaidForm } from '../components/raid/RaidForm.tsx';
-import { PageTitle } from '../components/ui.tsx';
+import { LoadState, PageTitle } from '../components/ui.tsx';
+import { charactersQuery } from '../lib/api.ts';
+import { guildsOf } from '../lib/guilds.ts';
 import { raidApi, useRaidMutation } from '../lib/raids.ts';
 
 export function NewRaidPage() {
   const navigate = useNavigate();
+  const characters = useQuery(charactersQuery);
   const create = useRaidMutation(raidApi.create);
+  if (!characters.data) return <LoadState query={characters} />;
   return (
     <>
       <PageTitle>Créer un raid</PageTitle>
       <RaidForm
+        guilds={guildsOf(characters.data)}
         submitLabel="Créer le raid"
         cancelTo="/"
         pending={create.isPending}
