@@ -170,10 +170,10 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   /** Renvoie null sur 404, lève BlizzardError sur tout autre échec. */
   async function get(
     path: string,
-    kind: 'profile' | 'static',
+    kind: 'profile-forever' | 'static-forever' | 'static-classic1x',
     userToken?: string,
   ): Promise<unknown | null> {
-    const url = `${api}${path}?namespace=${kind}-forever-${region}&locale=fr_FR`;
+    const url = `${api}${path}?namespace=${kind}-${region}&locale=fr_FR`;
     const bearer = userToken ?? (await getAppToken());
     const res = await request(url, { headers: { authorization: `Bearer ${bearer}` } });
     if (res.status === 404) return null;
@@ -182,13 +182,18 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   }
 
   /** Données d'objet : stables et partagées, gardées un jour. Un échec vaut « inconnu ». */
-  async function itemData<T>(path: string, schema: z.ZodType<T>): Promise<T | null> {
-    const hit = itemCache.get(path);
+  async function itemData<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    kind: 'static-forever' | 'static-classic1x' = 'static-forever',
+  ): Promise<T | null> {
+    const key = `${kind}${path}`;
+    const hit = itemCache.get(key);
     if (hit && hit.expiresAt > now()) return hit.value as T | null;
     try {
-      const parsed = schema.safeParse(await get(path, 'static'));
+      const parsed = schema.safeParse(await get(path, kind));
       const value = parsed.success ? parsed.data : null;
-      itemCache.set(path, { value, expiresAt: now() + DAY_MS });
+      itemCache.set(key, { value, expiresAt: now() + DAY_MS });
       return value;
     } catch {
       return null;
@@ -203,8 +208,15 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     return media?.assets.find((a) => a.key === 'icon')?.value ?? null;
   }
 
+  /**
+   * Forever ne décrit qu'une partie de ses objets. Classic Era partage les identifiants et niveaux
+   * des objets d'origine et sert de repli ; les objets propres à Forever restent inconnus.
+   */
   async function itemLevel(id: number): Promise<number | null> {
-    const item = await itemData(`/data/wow/item/${id}`, z.object({ level: z.number() }));
+    const path = `/data/wow/item/${id}`;
+    const schema = z.object({ level: z.number() });
+    const item =
+      (await itemData(path, schema)) ?? (await itemData(path, schema, 'static-classic1x'));
     return item?.level ?? null;
   }
 
@@ -237,7 +249,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     },
 
     async accountCharacters(userToken) {
-      const body = await get('/profile/user/wow', 'profile', userToken);
+      const body = await get('/profile/user/wow', 'profile-forever', userToken);
       if (!body) return [];
       const { wow_accounts } = z
         .object({
@@ -253,7 +265,10 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     },
 
     async character(slug) {
-      const body = await get(`/profile/wow/character/${encodeURIComponent(slug)}`, 'profile');
+      const body = await get(
+        `/profile/wow/character/${encodeURIComponent(slug)}`,
+        'profile-forever',
+      );
       if (!body) return null;
       const parsed = profileCharacter.safeParse(body);
       if (!parsed.success) throw new BlizzardError('Fiche personnage au format inattendu', null);
@@ -263,7 +278,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     async equipment(slug) {
       const body = await get(
         `/profile/wow/character/${encodeURIComponent(slug)}/equipment`,
-        'profile',
+        'profile-forever',
       );
       if (!body) return null;
       const { equipped_items } = z
@@ -283,7 +298,9 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
             quality: i.quality?.type ?? 'COMMON',
             itemLevel: level,
             iconUrl,
-            enchantments: (i.enchantments ?? []).flatMap((e) => e.display_string ?? []),
+            enchantments: (i.enchantments ?? []).flatMap(
+              (e) => e.display_string?.replace(/^Enchanté\s*:\s*/, '') ?? [],
+            ),
           };
         }),
       );

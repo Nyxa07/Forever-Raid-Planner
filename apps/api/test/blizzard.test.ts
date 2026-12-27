@@ -14,7 +14,9 @@ function clientFor(routes: Record<string, unknown>) {
       calls.push(decodeURIComponent(url.pathname) + url.search);
       if (url.pathname === '/token')
         return Response.json({ access_token: 'app', expires_in: 86_399 });
-      const body = routes[decodeURIComponent(url.pathname)];
+      const path = decodeURIComponent(url.pathname);
+      const classic = url.searchParams.get('namespace')?.includes('classic1x');
+      const body = routes[classic ? `classic:${path}` : path];
       if (body === 500) return new Response('panne', { status: 500 });
       return body ? Response.json(body) : new Response('{}', { status: 404 });
     },
@@ -59,7 +61,7 @@ describe('client Blizzard', () => {
     await expect(client.character('en-panne')).rejects.toThrow('500');
   });
 
-  it("complète le niveau d'objet manquant et tolère un objet absent de l'API", async () => {
+  it("complète le niveau d'objet par Forever, puis Classic Era, puis renonce", async () => {
     const piece = (id: number, slot: string, level?: number) => ({
       item: { id },
       slot: { type: slot, name: slot },
@@ -69,13 +71,20 @@ describe('client Blizzard', () => {
     });
     const { client } = clientFor({
       '/profile/wow/character/a-b/equipment': {
-        equipped_items: [piece(1, 'HEAD', 66), piece(2, 'CHEST'), piece(3, 'LEGS')],
+        equipped_items: [
+          piece(1, 'HEAD', 66),
+          piece(2, 'CHEST'),
+          piece(3, 'LEGS'),
+          piece(4, 'FEET'),
+        ],
       },
       '/data/wow/item/2': { level: 71 },
+      'classic:/data/wow/item/2': { level: 1 },
+      'classic:/data/wow/item/3': { level: 60 },
       '/data/wow/media/item/1': { assets: [{ key: 'icon', value: 'https://render.test/1.jpg' }] },
     });
     const items = await client.equipment('a-b');
-    expect(items?.map((i) => i.itemLevel)).toEqual([66, 71, null]);
-    expect(items?.map((i) => i.iconUrl)).toEqual(['https://render.test/1.jpg', null, null]);
+    expect(items?.map((i) => i.itemLevel)).toEqual([66, 71, 60, null]);
+    expect(items?.map((i) => i.iconUrl)).toEqual(['https://render.test/1.jpg', null, null, null]);
   });
 });
