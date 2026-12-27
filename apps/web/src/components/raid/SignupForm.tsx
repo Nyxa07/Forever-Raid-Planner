@@ -1,7 +1,7 @@
 import {
   ATTENDANCE_LABELS,
   type Character,
-  type RaidDetail,
+  LIMITS,
   ROLE_LABELS,
   type Role,
   type Signup,
@@ -10,8 +10,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useLocation } from 'react-router';
-import { api, charactersQuery, loginUrl } from '../../lib/api.ts';
-import { useRaidMutation } from '../../lib/raids.ts';
+import { charactersQuery, loginUrl } from '../../lib/api.ts';
+import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';
 
@@ -59,9 +59,7 @@ function SignupFields({
   const [role, setRole] = useState<Role | null>(mine?.role ?? null);
   const [attendance, setAttendance] = useState(mine?.attendance ?? 'present');
   const [comment, setComment] = useState(mine?.comment ?? '');
-  const save = useRaidMutation((input: SignupInput) =>
-    api<RaidDetail>(`/raids/${raidId}/signup`, 'PUT', input),
-  );
+  const save = useRaidMutation((input: SignupInput) => raidApi.signUp(raidId, input));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -93,7 +91,7 @@ function SignupFields({
       <Field label="Commentaire (facultatif)">
         <input
           className={inputClass}
-          maxLength={200}
+          maxLength={LIMITS.comment}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
         />

@@ -35,7 +35,7 @@ export function PlayerCard({
           onPlace(signup, card?.nextElementSibling ?? card?.previousElementSibling ?? null);
         }}
       >
-        Placer dans…<span className="sr-only"> ({characterName(signup)})</span>
+        Placer…<span className="sr-only"> ({characterName(signup)})</span>
       </Button>
     </li>
   );

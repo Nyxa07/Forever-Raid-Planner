@@ -20,7 +20,9 @@ const app = await buildApp(
 );
 
 const maintain = () =>
-  runMaintenance(db, blizzard, new Date()).catch((err) => app.log.error({ err }, 'maintenance'));
+  runMaintenance(db, blizzard, new Date(), (err) =>
+    app.log.warn({ err }, 'personnage non rafraîchi'),
+  ).catch((err) => app.log.error({ err }, 'maintenance'));
 void maintain();
 setInterval(maintain, 86_400_000).unref();
 

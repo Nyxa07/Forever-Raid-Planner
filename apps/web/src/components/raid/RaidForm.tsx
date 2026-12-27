@@ -3,6 +3,7 @@ import {
   INSTANCE_IDS,
   INSTANCES,
   type InstanceId,
+  LIMITS,
   type RaidInput,
   toParisInput,
 } from '@frp/shared';
@@ -86,7 +87,7 @@ export function RaidForm({
           <input
             className={inputClass}
             required
-            maxLength={80}
+            maxLength={LIMITS.title}
             value={fields.title}
             onChange={(e) => set({ title: e.target.value })}
           />
@@ -97,17 +98,19 @@ export function RaidForm({
               type="datetime-local"
               className={inputClass}
               required
+              // Sans borne, le champ accepte une année à six chiffres, que `Date` refuse.
+              max="2099-12-31T23:59"
               value={fields.startsAt}
               onChange={(e) => set({ startsAt: e.target.value })}
             />
           </Field>
-          <Field label="Places par groupe (5 à 40)">
+          <Field label="Places par groupe">
             <input
               type="number"
               className={inputClass}
               required
-              min={5}
-              max={40}
+              min={LIMITS.groupSize.min}
+              max={LIMITS.groupSize.max}
               value={fields.groupSize}
               onChange={(e) => set({ groupSize: e.target.value })}
             />
@@ -117,7 +120,7 @@ export function RaidForm({
           <textarea
             className={`${inputClass} py-2`}
             rows={4}
-            maxLength={1000}
+            maxLength={LIMITS.description}
             value={fields.description}
             onChange={(e) => set({ description: e.target.value })}
           />

@@ -45,7 +45,8 @@ describe('client Blizzard', () => {
         ],
       },
     });
-    const characters = await client.accountCharacters('jeton');
+    const { characters, complete } = await client.accountCharacters('jeton');
+    expect(complete).toBe(false);
     expect(characters.map((c) => c.id)).toEqual([42, 43]);
     expect(characters[0]).toMatchObject({
       slug: 'sédexus-shimizu',

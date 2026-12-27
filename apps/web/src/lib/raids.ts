@@ -1,4 +1,13 @@
-import type { Equipment, RaidDetail, RaidSummary } from '@frp/shared';
+import type {
+  Equipment,
+  RaidDetail,
+  RaidInput,
+  RaidPatch,
+  RaidSummary,
+  RosterInput,
+  Signup,
+  SignupInput,
+} from '@frp/shared';
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 
@@ -17,12 +26,28 @@ export const raidQuery = (id: string) =>
     refetchOnWindowFocus: 'always',
   });
 
-export const equipmentQuery = (raidId: string, signupId: number) =>
+export const equipmentQuery = (raidId: string, signup: Signup) =>
   queryOptions({
-    queryKey: ['equipment', raidId, signupId],
-    queryFn: () => api<Equipment>(`/raids/${raidId}/signups/${signupId}/equipment`),
+    // Le personnage fait partie de la clé : un joueur peut en changer sans changer d'inscription.
+    queryKey: ['equipment', raidId, signup.id, signup.character?.id],
+    queryFn: () => api<Equipment>(`/raids/${raidId}/signups/${signup.id}/equipment`),
     staleTime: 15 * 60_000,
   });
+
+const write = (path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: object) =>
+  api<RaidDetail>(`/raids${path}`, method, body);
+
+/** Écritures sur un raid ; chacune renvoie la fiche à jour. */
+export const raidApi = {
+  create: (input: RaidInput) => write('', 'POST', input),
+  update: (id: string, patch: RaidPatch) => write(`/${id}`, 'PATCH', patch),
+  signUp: (id: string, input: SignupInput) => write(`/${id}/signup`, 'PUT', input),
+  withdraw: (id: string) => write(`/${id}/signup`, 'DELETE'),
+  saveRoster: (id: string, roster: RosterInput) => write(`/${id}/roster`, 'PUT', roster),
+  publish: (id: string, published: boolean) => write(`/${id}/publication`, 'PUT', { published }),
+  addManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'PUT'),
+  removeManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'DELETE'),
+};
 
 /** Remplace la fiche en cache par celle que renvoie une mutation. */
 export async function cacheRaid(queryClient: QueryClient, raid: RaidDetail) {

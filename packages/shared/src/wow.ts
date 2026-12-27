@@ -1,8 +1,8 @@
-/** Raids ouverts sur WoW Forever. Saisis à la main : le journal des donjons de l'API est vide. */
+/** Raids ouverts sur WoW Forever, sous leur nom français officiel. Saisis à la main : le journal des donjons de l'API est vide. */
 export const INSTANCES = {
-  'barrow-deeps': { name: 'Barrow Deeps', groupSize: 10 },
-  'hyjal-summit': { name: 'Hyjal Summit', groupSize: 20 },
-  onyxia: { name: "Onyxia's Lair", groupSize: 40 },
+  'barrow-deeps': { name: 'Profondeurs des Saisons', groupSize: 10 },
+  'hyjal-summit': { name: "Sommet d'Hyjal", groupSize: 20 },
+  onyxia: { name: "Repaire d'Onyxia", groupSize: 40 },
   other: { name: 'Autre', groupSize: 10 },
 } as const;
 

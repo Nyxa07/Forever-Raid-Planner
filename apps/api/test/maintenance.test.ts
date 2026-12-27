@@ -17,10 +17,14 @@ it('rafraîchit les personnages retrouvés et efface les données de plus de 29 
   await login('8');
   const start = clock.now;
 
-  await runMaintenance(db, blizzard, days(start, 21));
+  const errors: unknown[] = [];
+  const onError = (err: unknown) => errors.push(err);
+  await runMaintenance(db, blizzard, days(start, 21), onError);
   expect(await db.query.characters.findMany()).toHaveLength(3);
 
-  await runMaintenance(db, blizzard, days(start, 30));
+  blizzard.character = async () => Promise.reject(new Error('panne'));
+  await runMaintenance(db, blizzard, days(start, 30), onError);
+  expect(errors).toHaveLength(2);
   expect(await db.query.characters.findMany()).toMatchObject([{ id: 1, level: 61 }]);
   expect((await db.query.users.findMany()).map((u) => u.battletag)).toEqual([null, null]);
   expect(await db.query.sessions.findMany()).toEqual([]);

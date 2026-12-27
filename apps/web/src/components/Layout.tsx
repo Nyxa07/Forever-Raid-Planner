@@ -1,5 +1,5 @@
 import type { Me } from '@frp/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router';
 import { api, loginUrl, meQuery } from '../lib/api.ts';
 import { Button, buttonClass, Card, Notice } from './ui.tsx';
@@ -24,13 +24,10 @@ export function Layout() {
 }
 
 function Header({ me }: { me: Me | null }) {
-  const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', 'POST'),
-    onSuccess: () => {
-      queryClient.clear();
-      queryClient.setQueryData(meQuery.queryKey, null);
-    },
+    // Recharger la page efface aussi toutes les données gardées en mémoire.
+    onSuccess: () => window.location.assign('/'),
   });
   const link = ({ isActive }: { isActive: boolean }) =>
     `py-2 text-sm ${isActive ? 'text-accent' : 'text-muted hover:text-text'}`;
@@ -42,7 +39,7 @@ function Header({ me }: { me: Me | null }) {
       </Link>
       {me && (
         <>
-          <nav className="flex gap-5">
+          <nav className="order-last flex w-full gap-5 sm:order-none sm:w-auto">
             <NavLink to="/" end className={link}>
               Raids
             </NavLink>

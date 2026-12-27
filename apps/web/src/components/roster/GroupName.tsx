@@ -1,3 +1,4 @@
+import { LIMITS } from '@frp/shared';
 import { useState } from 'react';
 import { inputClass } from '../form.tsx';
 
@@ -15,7 +16,7 @@ export function GroupName({ name, onRename }: { name: string; onRename: (name: s
       <input
         aria-label="Nom du groupe"
         className={`${inputClass} font-semibold`}
-        maxLength={40}
+        maxLength={LIMITS.groupName}
         value={draft ?? name}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}

@@ -34,5 +34,5 @@ const long = new Intl.DateTimeFormat('fr-FR', {
 });
 
 export function formatParis(iso: string): string {
-  return long.format(new Date(iso));
+  return long.format(new Date(iso)).replace(' 1 ', ' 1er ');
 }

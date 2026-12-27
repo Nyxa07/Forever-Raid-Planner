@@ -27,8 +27,10 @@ import { getRaid } from '../src/raids/queries.ts';
 
 const API_PORT = 4110;
 const WEB_PORT = 8110;
-const API_URL = `http://localhost:${API_PORT}`;
-const WEB_URL = `http://localhost:${WEB_PORT}`;
+// Sous-domaine propre à la démo : les cookies de localhost sont communs à tous ses ports, et la démo
+// déconnecterait sinon de « npm run dev ».
+const API_URL = `http://demo.localhost:${API_PORT}`;
+const WEB_URL = `http://demo.localhost:${WEB_PORT}`;
 const DAY_MS = 86_400_000;
 
 const CLASSES = {
@@ -213,11 +215,13 @@ const accountFor = (token: string): Account => {
 };
 const battletag = ({ pseudo, id }: Account) => `${pseudo}#${1000 + Number(id)}`;
 
+const characterList = ({ characters }: Account) => ({ characters, complete: true });
+
 const blizzard: BlizzardClient = {
   authorizeUrl: (state) => `${API_URL}/demo/authorize?${new URLSearchParams({ state })}`,
   exchangeCode: async (code) => accountFor(code).id,
   account: async (token) => ({ id: token, battletag: battletag(accountFor(token)) }),
-  accountCharacters: async (token) => accountFor(token).characters,
+  accountCharacters: async (token) => characterList(accountFor(token)),
   character: async () => null,
   equipment: async (slug) => {
     // Deux joueurs montrent les cas d'échec : partage désactivé, et Blizzard en panne.
@@ -236,7 +240,7 @@ function seed(db: Db, now: Date): string {
 
   const members = accounts.map((account) => {
     const user = upsertUser(db, account.id, battletag(account), now);
-    importCharacters(db, user.id, account.characters, now);
+    importCharacters(db, user.id, characterList(account), now);
     return { ...account, userId: user.id };
   });
   const officerId = members[0]?.userId ?? 0;
@@ -266,7 +270,7 @@ function seed(db: Db, now: Date): string {
 
   return openRaid(
     {
-      title: 'Hyjal Summit du soir',
+      title: "Sommet d'Hyjal du soir",
       startsAt: evening(5),
       description: 'Invitations dès 20 h 15.\nPrévoir potions et résistance au feu.',
     },
@@ -320,6 +324,5 @@ await web.listen();
 
 console.log(`
 Démo : ${WEB_URL} (raid d'exemple : ${WEB_URL}/raids/${raidId})
-Une fenêtre privée par joueur permet d'être plusieurs à la fois. Dans la même fenêtre que
-« npm run dev », la démo prend la place de ta session : les deux partagent les cookies de localhost.
+Une fenêtre privée par joueur permet d'être plusieurs à la fois.
 `);

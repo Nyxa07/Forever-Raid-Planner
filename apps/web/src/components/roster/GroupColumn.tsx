@@ -28,7 +28,7 @@ export function GroupColumn({
       place={index}
       title={<GroupName name={name} onRename={onRename} />}
       members={members}
-      empty="Glisse un joueur ici, ou utilise « Placer dans… »."
+      empty="Glisse un joueur ici, ou utilise « Placer… »."
       onPlace={onPlace}
       summary={
         <>

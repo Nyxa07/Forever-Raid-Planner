@@ -1,14 +1,13 @@
 import type { RaidDetail, RaidPatch } from '@frp/shared';
 import { Link } from 'react-router';
-import { api } from '../../lib/api.ts';
-import { useRaidMutation } from '../../lib/raids.ts';
+import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ConfirmButton } from '../ConfirmButton.tsx';
 import { CopyButton } from '../CopyButton.tsx';
 import { Button, buttonClass, Notice } from '../ui.tsx';
 
 export function ManagerActions({ raid }: { raid: RaidDetail }) {
   const page = `/raids/${raid.id}`;
-  const update = useRaidMutation((patch: RaidPatch) => api<RaidDetail>(page, 'PATCH', patch));
+  const update = useRaidMutation((patch: RaidPatch) => raidApi.update(raid.id, patch));
   const setStatus = (status: RaidDetail['status']) => update.mutate({ status });
   const upcoming = Date.parse(raid.startsAt) > Date.now();
 

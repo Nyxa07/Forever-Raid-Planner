@@ -1,4 +1,4 @@
-import { fromParisInput, toParisInput } from '@frp/shared';
+import { formatParis, fromParisInput, toParisInput } from '@frp/shared';
 import { expect, it } from 'vitest';
 
 it.each([
@@ -10,4 +10,9 @@ it.each([
 ])('convertit %s (Paris) dans les deux sens', (local, iso) => {
   expect(fromParisInput(local)).toBe(iso);
   expect(toParisInput(iso)).toBe(local);
+});
+
+it('écrit le premier du mois à la française', () => {
+  expect(formatParis('2027-01-01T19:30:00.000Z')).toBe('vendredi 1er janvier à 20:30');
+  expect(formatParis('2027-01-21T19:30:00.000Z')).toBe('jeudi 21 janvier à 20:30');
 });

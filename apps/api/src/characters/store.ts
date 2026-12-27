@@ -1,6 +1,6 @@
 import type { Character } from '@frp/shared';
 import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
-import type { BlizzardCharacter } from '../blizzard/client.ts';
+import type { CharacterList } from '../blizzard/client.ts';
 import type { Db } from '../db/index.ts';
 import { characters } from '../db/schema.ts';
 
@@ -20,24 +20,24 @@ export function toCharacterDto(row: CharacterRow): Character {
 }
 
 /** Enregistre les personnages du compte et retire ceux qui n'y figurent plus. */
-export function importCharacters(db: Db, userId: number, list: BlizzardCharacter[], now: Date) {
-  // L'API renvoie parfois 404 à tort : une liste vide n'efface rien, la purge des 30 jours s'en charge.
-  if (list.length === 0) return;
+export function importCharacters(db: Db, userId: number, list: CharacterList, now: Date) {
   db.transaction((tx) => {
-    for (const { id, ...data } of list) {
+    for (const { id, ...data } of list.characters) {
       const values = { ...data, userId, refreshedAt: now };
       tx.insert(characters)
         .values({ id, ...values })
         .onConflictDoUpdate({ target: characters.id, set: values })
         .run();
     }
+    // L'API renvoie parfois 404 à tort : sans liste complète, la purge des 30 jours fera le tri.
+    if (!list.complete) return;
     tx.delete(characters)
       .where(
         and(
           eq(characters.userId, userId),
           notInArray(
             characters.id,
-            list.map((c) => c.id),
+            list.characters.map((c) => c.id),
           ),
         ),
       )

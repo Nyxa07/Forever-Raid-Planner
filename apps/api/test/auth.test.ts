@@ -33,19 +33,19 @@ describe('connexion Battle.net', () => {
     },
   );
 
-  it('garde les personnages connus quand Blizzard échoue ou renvoie une liste vide', async () => {
+  it('garde les personnages connus quand Blizzard échoue ou renvoie une liste incomplète', async () => {
     const blizzard = fakeBlizzard({ 7: [character(1)] });
     const { login } = await setup(blizzard);
     await login('7');
 
-    blizzard.accountCharacters = async () => [];
-    const empty = await login('7');
-    expect((await empty.call('GET', '/api/characters')).json()).toHaveLength(1);
+    blizzard.accountCharacters = async () => ({ characters: [character(2)], complete: false });
+    const partial = await login('7');
+    expect((await partial.call('GET', '/api/characters')).json()).toHaveLength(2);
 
     blizzard.accountCharacters = async () => Promise.reject(new Error('panne'));
     const failed = await login('7');
     expect(failed.location).toBe(`${WEB}/?import=echec`);
-    expect((await failed.call('GET', '/api/characters')).json()).toHaveLength(1);
+    expect((await failed.call('GET', '/api/characters')).json()).toHaveLength(2);
   });
 
   it('retire un personnage qui a quitté le compte', async () => {
@@ -60,6 +60,10 @@ describe('connexion Battle.net', () => {
   it('exige une session valide', async () => {
     const { app, login, clock } = await setup();
     expect((await app.inject('/api/me')).statusCode).toBe(401);
+    // Refusé avant même de juger le corps envoyé.
+    const headers = { origin: WEB };
+    const invalid = { method: 'POST', url: '/api/raids', headers, payload: {} } as const;
+    expect((await app.inject(invalid)).statusCode).toBe(401);
 
     const { call } = await login('7');
     clock.now = new Date(clock.now.getTime() + 30 * 86_400_000);

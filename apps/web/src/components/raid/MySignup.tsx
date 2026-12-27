@@ -1,7 +1,6 @@
 import { type RaidDetail, ROLE_LABELS, type Signup } from '@frp/shared';
 import { useState } from 'react';
-import { api } from '../../lib/api.ts';
-import { useRaidMutation } from '../../lib/raids.ts';
+import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ConfirmButton } from '../ConfirmButton.tsx';
 import { Button, Card, Notice } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
@@ -36,7 +35,7 @@ export function MySignup({ raid, mine }: { raid: RaidDetail; mine: Signup | null
 }
 
 function Summary({ raid, mine, onEdit }: { raid: RaidDetail; mine: Signup; onEdit: () => void }) {
-  const withdraw = useRaidMutation(() => api<RaidDetail>(`/raids/${raid.id}/signup`, 'DELETE'));
+  const withdraw = useRaidMutation(() => raidApi.withdraw(raid.id));
   return (
     <>
       <div className="space-y-1">

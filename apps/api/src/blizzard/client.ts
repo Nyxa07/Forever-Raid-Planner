@@ -15,6 +15,12 @@ export interface BlizzardCharacter {
   rulesetName: string | null;
 }
 
+export interface CharacterList {
+  characters: BlizzardCharacter[];
+  /** Faux si la liste est vide ou partiellement illisible : une absence ne prouve alors rien. */
+  complete: boolean;
+}
+
 export interface BlizzardItem {
   slot: string;
   slotName: string;
@@ -32,7 +38,7 @@ export interface BlizzardClient {
   /** Échange le code OAuth contre un token utilisateur, à ne jamais conserver. */
   exchangeCode(code: string): Promise<string>;
   account(userToken: string): Promise<{ id: string; battletag: string }>;
-  accountCharacters(userToken: string): Promise<BlizzardCharacter[]>;
+  accountCharacters(userToken: string): Promise<CharacterList>;
   /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, ou partage désactivé. */
   character(slug: string): Promise<BlizzardCharacter | null>;
   equipment(slug: string): Promise<BlizzardItem[] | null>;
@@ -250,7 +256,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
 
     async accountCharacters(userToken) {
       const body = await get('/profile/user/wow', 'profile-forever', userToken);
-      if (!body) return [];
+      if (!body) return { characters: [], complete: false };
       const { wow_accounts } = z
         .object({
           wow_accounts: z
@@ -259,9 +265,10 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         })
         .parse(body);
       const entries = wow_accounts.flatMap((a) => a.characters);
-      return keepValid(listedCharacter, entries).map((c) =>
+      const characters = keepValid(listedCharacter, entries).map((c) =>
         toCharacter(c, c.playable_class, c.playable_race),
       );
+      return { characters, complete: entries.length > 0 && characters.length === entries.length };
     },
 
     async character(slug) {

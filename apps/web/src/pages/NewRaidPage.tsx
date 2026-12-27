@@ -1,13 +1,11 @@
-import type { RaidDetail, RaidInput } from '@frp/shared';
 import { useNavigate } from 'react-router';
 import { RaidForm } from '../components/raid/RaidForm.tsx';
 import { PageTitle } from '../components/ui.tsx';
-import { api } from '../lib/api.ts';
-import { useRaidMutation } from '../lib/raids.ts';
+import { raidApi, useRaidMutation } from '../lib/raids.ts';
 
 export function NewRaidPage() {
   const navigate = useNavigate();
-  const create = useRaidMutation((input: RaidInput) => api<RaidDetail>('/raids', 'POST', input));
+  const create = useRaidMutation(raidApi.create);
   return (
     <>
       <PageTitle>Créer un raid</PageTitle>

@@ -1,11 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Link } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from './components/Layout.tsx';
 import './index.css';
-import { RequestError } from './lib/api.ts';
+import { meQuery, RequestError } from './lib/api.ts';
 import { CharactersPage } from './pages/CharactersPage.tsx';
 import { EditRaidPage } from './pages/EditRaidPage.tsx';
 import { NewRaidPage } from './pages/NewRaidPage.tsx';
@@ -13,7 +13,16 @@ import { RaidPage } from './pages/RaidPage.tsx';
 import { RaidsPage } from './pages/RaidsPage.tsx';
 import { RosterPage } from './pages/RosterPage.tsx';
 
+/** Session expirée en cours de route : revenir à l'écran de connexion. */
+function onError(error: Error) {
+  if (error instanceof RequestError && error.status === 401) {
+    queryClient.setQueryData(meQuery.queryKey, null);
+  }
+}
+
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       // Inutile de réessayer un refus : seules les pannes peuvent se résoudre seules.

@@ -15,9 +15,9 @@ export function EquipmentDialog({
   signup: Signup;
   onClose: () => void;
 }) {
-  const query = useQuery(equipmentQuery(raidId, signup.id));
+  const query = useQuery(equipmentQuery(raidId, signup));
   return (
-    <Dialog title={`Équipement de ${characterName(signup)}`} onClose={onClose}>
+    <Dialog title={`Équipement : ${characterName(signup)}`} onClose={onClose}>
       {query.data ? (
         <>
           <p className="text-sm">{averageLabel(query.data)}</p>

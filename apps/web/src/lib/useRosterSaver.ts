@@ -1,8 +1,9 @@
-import type { RaidDetail, Roster } from '@frp/shared';
+import type { Roster } from '@frp/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api, RequestError } from './api.ts';
-import { cacheRaid, raidQuery } from './raids.ts';
+import { useBlocker } from 'react-router';
+import { RequestError } from './api.ts';
+import { cacheRaid, raidApi, raidQuery } from './raids.ts';
 import { createSaveQueue, type SaveState } from './saveQueue.ts';
 
 /** `invalid_roster` : un joueur s'est retiré sans avoir été placé, ce qui ne change pas la version. */
@@ -17,8 +18,7 @@ export function useRosterSaver(raidId: string) {
     createSaveQueue<Roster>({
       send: async (roster, version) => {
         try {
-          const body = { ...roster, version };
-          const raid = await api<RaidDetail>(`/raids/${raidId}/roster`, 'PUT', body);
+          const raid = await raidApi.saveRoster(raidId, { ...roster, version });
           await cacheRaid(queryClient, raid);
           return raid.roster?.version ?? version;
         } catch (error) {
@@ -43,5 +43,16 @@ export function useRosterSaver(raidId: string) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasUnsavedChanges]);
 
-  return { state, draft, save: queue.push, retry: queue.retry };
+  // Quitter la page pendant un envoi : attendre sa fin, et rester s'il y a quelque chose à dire.
+  const blocker = useBlocker(hasUnsavedChanges);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (state.status === 'saved') blocker.proceed();
+    if (state.status === 'conflict') blocker.reset();
+  }, [blocker, state.status]);
+
+  /** Quitter en abandonnant les changements ; null si l'on n'a pas demandé à quitter. */
+  const leave = blocker.state === 'blocked' ? () => blocker.proceed() : null;
+
+  return { state, draft, save: queue.push, retry: queue.retry, leave };
 }

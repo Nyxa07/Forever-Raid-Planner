@@ -1,15 +1,15 @@
 import type { RaidDetail } from '@frp/shared';
 import { type FormEvent, useState } from 'react';
-import { api } from '../../lib/api.ts';
-import { useRaidMutation } from '../../lib/raids.ts';
+import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { Field, inputClass } from '../form.tsx';
 import { Button, Card, Notice } from '../ui.tsx';
 import { characterName } from './SignupLabel.tsx';
 
 export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: number }) {
-  const change = useRaidMutation(({ userId, method }: { userId: number; method: string }) =>
-    api<RaidDetail>(`/raids/${raid.id}/managers/${userId}`, method),
-  );
+  const add = useRaidMutation((userId: number) => raidApi.addManager(raid.id, userId));
+  const remove = useRaidMutation((userId: number) => raidApi.removeManager(raid.id, userId));
+  const pending = add.isPending || remove.isPending;
+  const error = add.error ?? remove.error;
   return (
     <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Gestionnaires</h2>
@@ -21,11 +21,7 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
               {isOwner && <span className="text-sm text-muted"> · propriétaire</span>}
             </span>
             {!isOwner && (raid.isOwner || userId === myUserId) && (
-              <Button
-                variant="secondary"
-                disabled={change.isPending}
-                onClick={() => change.mutate({ userId, method: 'DELETE' })}
-              >
+              <Button variant="secondary" disabled={pending} onClick={() => remove.mutate(userId)}>
                 {userId === myUserId ? 'Ne plus gérer ce raid' : `Retirer ${name}`}
               </Button>
             )}
@@ -33,13 +29,9 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
         ))}
       </ul>
       {raid.isOwner && (
-        <AddManager
-          raid={raid}
-          pending={change.isPending}
-          onAdd={(userId) => change.mutate({ userId, method: 'PUT' })}
-        />
+        <AddManager raid={raid} pending={pending} onAdd={(userId) => add.mutate(userId)} />
       )}
-      {change.isError && <Notice tone="error">{change.error.message}</Notice>}
+      {error && <Notice tone="error">{error.message}</Notice>}
     </Card>
   );
 }

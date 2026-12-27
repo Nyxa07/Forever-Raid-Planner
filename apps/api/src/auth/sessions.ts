@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
+import { RETENTION_DAYS } from '../blizzard/retention.ts';
 import type { Db } from '../db/index.ts';
 import { sessions, users } from '../db/schema.ts';
 
-/** Le BattleTag est effacé au bout de 29 jours : la session expire en même temps. */
-export const SESSION_DAYS = 29;
+/** Le BattleTag est effacé à la fin de ce délai : la session expire en même temps. */
+export const SESSION_DAYS = RETENTION_DAYS;
 
 export type UserRow = typeof users.$inferSelect;
 

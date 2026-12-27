@@ -1,4 +1,5 @@
 import type { Roster, Signup } from '@frp/shared';
+import { useState } from 'react';
 import { type Place, placeOf } from '../../lib/roster.ts';
 import { Dialog } from '../Dialog.tsx';
 import { characterName } from '../raid/SignupLabel.tsx';
@@ -17,7 +18,8 @@ export function PlaceDialog({
   onChoose: (place: Place) => void;
   onClose: () => void;
 }) {
-  const current = placeOf(roster, signup.id);
+  // Place à l'ouverture : suivre `roster` désactiverait le bouton cliqué avant qu'il ferme la fenêtre.
+  const [current] = useState(() => placeOf(roster, signup.id));
   const places: { place: Place; label: string; detail?: string }[] = [
     ...roster.groups.map((group, index) => ({
       place: index,
@@ -35,7 +37,7 @@ export function PlaceDialog({
             <Button
               type="submit"
               variant="secondary"
-              className="w-full justify-between"
+              className="w-full justify-between!"
               disabled={place === current}
               onClick={() => onChoose(place)}
             >

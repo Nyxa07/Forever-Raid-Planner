@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { characterSchema } from './characters.ts';
+import { LIMITS } from './limits.ts';
 import { ATTENDANCES, INSTANCE_IDS, ROLES } from './wow.ts';
 
 /** `closed` ferme les inscriptions ; elles se ferment aussi d'elles-mêmes à l'heure du raid. */
@@ -7,16 +8,16 @@ export const raidStatusSchema = z.enum(['open', 'closed', 'cancelled']);
 export type RaidStatus = z.infer<typeof raidStatusSchema>;
 
 export const raidInputSchema = z.object({
-  title: z.string().trim().min(1, 'Titre obligatoire').max(80),
+  title: z.string().trim().min(1, 'Titre obligatoire').max(LIMITS.title),
   instance: z.enum(INSTANCE_IDS),
   startsAt: z.iso.datetime(),
-  groupSize: z.number().int().min(5).max(40),
-  description: z.string().trim().max(1000).default(''),
+  groupSize: z.number().int().min(LIMITS.groupSize.min).max(LIMITS.groupSize.max),
+  description: z.string().trim().max(LIMITS.description).default(''),
 });
 export type RaidInput = z.infer<typeof raidInputSchema>;
 
 export const raidPatchSchema = raidInputSchema
-  .extend({ description: z.string().trim().max(1000), status: raidStatusSchema })
+  .extend({ description: z.string().trim().max(LIMITS.description), status: raidStatusSchema })
   .partial();
 export type RaidPatch = z.infer<typeof raidPatchSchema>;
 
@@ -24,7 +25,7 @@ export const signupInputSchema = z.object({
   characterId: z.number().int(),
   role: z.enum(ROLES),
   attendance: z.enum(ATTENDANCES),
-  comment: z.string().trim().max(200).default(''),
+  comment: z.string().trim().max(LIMITS.comment).default(''),
 });
 export type SignupInput = z.infer<typeof signupInputSchema>;
 
@@ -42,13 +43,13 @@ export const signupSchema = z.object({
 export type Signup = z.infer<typeof signupSchema>;
 
 export const rosterGroupSchema = z.object({
-  name: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(LIMITS.groupName),
   signupIds: z.array(z.number().int()),
 });
 
 /** Un inscrit absent des groupes et des remplaçants est « à placer ». */
 export const rosterSchema = z.object({
-  groups: z.array(rosterGroupSchema).max(10),
+  groups: z.array(rosterGroupSchema).max(LIMITS.groups),
   bench: z.array(z.number().int()),
 });
 export type Roster = z.infer<typeof rosterSchema>;

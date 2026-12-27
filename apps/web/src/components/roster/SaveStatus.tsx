@@ -2,7 +2,16 @@ import type { Roster } from '@frp/shared';
 import type { SaveState } from '../../lib/saveQueue.ts';
 import { Button } from '../ui.tsx';
 
-export function SaveStatus({ state, onRetry }: { state: SaveState<Roster>; onRetry: () => void }) {
+export function SaveStatus({
+  state,
+  onRetry,
+  onLeave,
+}: {
+  state: SaveState<Roster>;
+  onRetry: () => void;
+  /** Présent quand l'utilisateur a voulu quitter la page. */
+  onLeave: (() => void) | null;
+}) {
   return (
     <div role="status" className="min-w-0 flex-1 basis-40 text-sm">
       {state.status === 'saved' && <p className="text-muted">Tout est enregistré</p>}
@@ -13,6 +22,11 @@ export function SaveStatus({ state, onRetry }: { state: SaveState<Roster>; onRet
           <Button variant="secondary" onClick={onRetry}>
             Réessayer
           </Button>
+          {onLeave && (
+            <Button variant="danger" onClick={onLeave}>
+              Quitter sans enregistrer
+            </Button>
+          )}
         </div>
       )}
       {state.status === 'conflict' && (

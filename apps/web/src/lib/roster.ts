@@ -3,9 +3,6 @@ import type { RaidDetail, Role, Roster, Signup } from '@frp/shared';
 /** Où se trouve un inscrit : dans le groupe de ce rang, remplaçant ou encore à placer. */
 export type Place = number | 'bench' | 'unplaced';
 
-/** Limite de l'API, au-delà de laquelle elle refuse la répartition. */
-export const MAX_GROUPS = 10;
-
 export function placeOf(roster: Roster, signupId: number): Place {
   if (roster.bench.includes(signupId)) return 'bench';
   const index = roster.groups.findIndex((group) => group.signupIds.includes(signupId));

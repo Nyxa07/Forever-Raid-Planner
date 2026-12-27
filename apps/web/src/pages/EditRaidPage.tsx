@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { RaidForm } from '../components/raid/RaidForm.tsx';
 import { LoadState, Notice, PageTitle } from '../components/ui.tsx';
-import { api } from '../lib/api.ts';
-import { raidQuery, useRaidMutation } from '../lib/raids.ts';
+import { raidApi, raidQuery, useRaidMutation } from '../lib/raids.ts';
 
 export function EditRaidPage() {
   const { id = '' } = useParams();
@@ -27,7 +26,7 @@ function EditForm({ raid }: { raid: RaidDetail }) {
   const navigate = useNavigate();
   const page = `/raids/${raid.id}`;
   const [opened] = useState(raid);
-  const update = useRaidMutation((patch: RaidPatch) => api<RaidDetail>(page, 'PATCH', patch));
+  const update = useRaidMutation((patch: RaidPatch) => raidApi.update(raid.id, patch));
   return (
     <RaidForm
       initial={opened}

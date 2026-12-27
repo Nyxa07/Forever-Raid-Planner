@@ -30,7 +30,10 @@ export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {})
       const id = token.replace('token-', '');
       return { id, battletag: `Joueur${id}#1234` };
     },
-    accountCharacters: async (token) => accounts[token.replace('token-', '')] ?? [],
+    accountCharacters: async (token) => {
+      const characters = accounts[token.replace('token-', '')] ?? [];
+      return { characters, complete: characters.length > 0 };
+    },
     character: async () => null,
     equipment: async () => null,
   };

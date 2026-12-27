@@ -1,14 +1,29 @@
 import type { RaidDetail } from '@frp/shared';
-import { api } from '../../lib/api.ts';
-import { useRaidMutation } from '../../lib/raids.ts';
+import { useEffect, useState } from 'react';
+import { raidApi, useRaidMutation } from '../../lib/raids.ts';
+import type { SaveState } from '../../lib/saveQueue.ts';
 import { Button, Card, Notice } from '../ui.tsx';
 
-/** `disabled` : des changements ne sont pas encore enregistrés. */
-export function Publication({ raid, disabled }: { raid: RaidDetail; disabled: boolean }) {
-  const publish = useRaidMutation((published: boolean) =>
-    api<RaidDetail>(`/raids/${raid.id}/publication`, 'PUT', { published }),
-  );
+export function Publication({
+  raid,
+  saveStatus,
+}: {
+  raid: RaidDetail;
+  saveStatus: SaveState<unknown>['status'];
+}) {
+  const publish = useRaidMutation((published: boolean) => raidApi.publish(raid.id, published));
   const published = raid.rosterPublished;
+  const { mutate } = publish;
+
+  // Cliquer ici en quittant le nom d'un groupe lance d'abord son enregistrement : la publication
+  // attend qu'il réussisse, et s'annule sinon.
+  const [requested, setRequested] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (requested === null || saveStatus === 'saving') return;
+    if (saveStatus === 'saved') mutate(requested);
+    setRequested(null);
+  }, [requested, saveStatus, mutate]);
+
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -22,8 +37,8 @@ export function Publication({ raid, disabled }: { raid: RaidDetail; disabled: bo
         </div>
         <Button
           variant={published ? 'secondary' : 'primary'}
-          disabled={disabled || publish.isPending}
-          onClick={() => publish.mutate(!published)}
+          disabled={saveStatus === 'failed' || requested !== null || publish.isPending}
+          onClick={() => setRequested(!published)}
         >
           {published ? 'Dépublier' : 'Publier les groupes'}
         </Button>
