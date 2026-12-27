@@ -1,0 +1,176 @@
+import { randomBytes } from 'node:crypto';
+import type { RaidInput, RaidPatch, RosterInput, SignupInput } from '@frp/shared';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import type { Db, DbOrTx } from '../db/index.ts';
+import { characters, groupMembers, groups, raidManagers, raids, signups } from '../db/schema.ts';
+import { badRequest, conflict } from '../errors.ts';
+import {
+  findManagedRaid,
+  findOwnedRaid,
+  findRaid,
+  hasStarted,
+  type RaidRow,
+  signupsOpen,
+} from './access.ts';
+
+function requireFuture(startsAt: Date, now: Date) {
+  if (hasStarted(startsAt, now)) throw badRequest('past_date', 'La date du raid est déjà passée');
+}
+
+/** Crée un raid et renvoie son identifiant. */
+export function createRaid(db: Db, ownerId: number, input: RaidInput, now: Date): string {
+  const startsAt = new Date(input.startsAt);
+  requireFuture(startsAt, now);
+  const id = randomBytes(16).toString('base64url');
+  db.insert(raids)
+    .values({ ...input, id, ownerId, startsAt })
+    .run();
+  return id;
+}
+
+export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPatch, now: Date) {
+  db.transaction((tx) => {
+    const raid = findManagedRaid(tx, raidId, userId);
+    const startsAt = patch.startsAt ? new Date(patch.startsAt) : raid.startsAt;
+    // Renvoyer la date d'origine n'est pas déplacer le raid : un raid passé reste modifiable.
+    if (startsAt.getTime() !== raid.startsAt.getTime()) requireFuture(startsAt, now);
+    tx.update(raids)
+      .set({ ...patch, startsAt })
+      .where(eq(raids.id, raidId))
+      .run();
+  });
+}
+
+function requireOpenSignups(raid: RaidRow, now: Date) {
+  if (!signupsOpen(raid, now)) {
+    throw conflict('signups_closed', 'Les inscriptions de ce raid sont closes');
+  }
+}
+
+/** Inscrit le joueur, ou remplace son inscription. */
+export function saveSignup(db: Db, raidId: string, userId: number, input: SignupInput, now: Date) {
+  db.transaction((tx) => {
+    requireOpenSignups(findRaid(tx, raidId, userId).raid, now);
+    const owned = tx
+      .select({ id: characters.id })
+      .from(characters)
+      .where(and(eq(characters.id, input.characterId), eq(characters.userId, userId)))
+      .get();
+    if (!owned) throw badRequest('unknown_character', "Ce personnage n'est pas sur ton compte");
+
+    const values = { ...input, updatedAt: now };
+    const { id } = tx
+      .insert(signups)
+      .values({ raidId, userId, ...values })
+      .onConflictDoUpdate({ target: [signups.raidId, signups.userId], set: values })
+      .returning({ id: signups.id })
+      .get();
+    if (input.attendance === 'absent') freePlace(tx, raidId, id);
+  });
+}
+
+export function withdrawSignup(db: Db, raidId: string, userId: number, now: Date) {
+  db.transaction((tx) => {
+    requireOpenSignups(findRaid(tx, raidId, userId).raid, now);
+    const mine = tx
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.raidId, raidId), eq(signups.userId, userId)))
+      .get();
+    if (!mine) return;
+    freePlace(tx, raidId, mine.id);
+    tx.delete(signups).where(eq(signups.id, mine.id)).run();
+  });
+}
+
+function bumpRosterVersion(tx: DbOrTx, raidId: string) {
+  tx.update(raids)
+    .set({ rosterVersion: sql`${raids.rosterVersion} + 1` })
+    .where(eq(raids.id, raidId))
+    .run();
+}
+
+function freePlace(tx: DbOrTx, raidId: string, signupId: number) {
+  const { changes } = tx.delete(groupMembers).where(eq(groupMembers.signupId, signupId)).run();
+  if (changes > 0) bumpRosterVersion(tx, raidId);
+}
+
+/** Remplace toute la répartition, si personne ne l'a changée depuis `input.version`. */
+export function saveRoster(db: Db, raidId: string, userId: number, input: RosterInput) {
+  db.transaction((tx) => {
+    const raid = findManagedRaid(tx, raidId, userId);
+    if (raid.rosterVersion !== input.version) {
+      throw conflict('stale_roster', 'Les groupes ont changé entre-temps, recharge la page');
+    }
+
+    const inRaid = tx
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.raidId, raidId), ne(signups.attendance, 'absent')))
+      .all();
+    const placeable = new Set(inRaid.map((s) => s.id));
+    const placed = [...input.groups.flatMap((g) => g.signupIds), ...input.bench];
+    if (new Set(placed).size < placed.length || placed.some((id) => !placeable.has(id))) {
+      throw badRequest('invalid_roster', 'Un joueur est absent, désinscrit ou placé deux fois');
+    }
+
+    const allSignups = tx
+      .select({ id: signups.id })
+      .from(signups)
+      .where(eq(signups.raidId, raidId));
+    tx.delete(groupMembers).where(inArray(groupMembers.signupId, allSignups)).run();
+    tx.delete(groups).where(eq(groups.raidId, raidId)).run();
+
+    const place = (signupIds: number[], groupId: number | null) => {
+      if (signupIds.length === 0) return;
+      tx.insert(groupMembers)
+        .values(signupIds.map((signupId, position) => ({ signupId, groupId, position })))
+        .run();
+    };
+    input.groups.forEach(({ name, signupIds }, position) => {
+      const group = tx
+        .insert(groups)
+        .values({ raidId, name, position })
+        .returning({ id: groups.id })
+        .get();
+      place(signupIds, group.id);
+    });
+    place(input.bench, null);
+    bumpRosterVersion(tx, raidId);
+  });
+}
+
+export function publishRoster(db: Db, raidId: string, userId: number, published: boolean) {
+  db.transaction((tx) => {
+    findManagedRaid(tx, raidId, userId);
+    tx.update(raids).set({ rosterPublished: published }).where(eq(raids.id, raidId)).run();
+  });
+}
+
+export function addManager(db: Db, raidId: string, userId: number, managerId: number) {
+  db.transaction((tx) => {
+    const raid = findOwnedRaid(tx, raidId, userId);
+    if (managerId === raid.ownerId) return;
+    const signup = tx
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.raidId, raidId), eq(signups.userId, managerId)))
+      .get();
+    if (!signup) throw badRequest('not_signed_up', "Ce joueur n'est pas inscrit au raid");
+    tx.insert(raidManagers).values({ raidId, userId: managerId }).onConflictDoNothing().run();
+  });
+}
+
+/** Retire un gestionnaire : le propriétaire peut retirer les autres, chacun peut se retirer. */
+export function removeManager(db: Db, raidId: string, userId: number, managerId: number) {
+  db.transaction((tx) => {
+    const raid =
+      managerId === userId ? findRaid(tx, raidId, userId).raid : findOwnedRaid(tx, raidId, userId);
+    if (managerId === raid.ownerId) {
+      throw badRequest('owner_required', 'Le propriétaire du raid en reste gestionnaire');
+    }
+    tx.delete(raidManagers)
+      .where(and(eq(raidManagers.raidId, raidId), eq(raidManagers.userId, managerId)))
+      .run();
+  });
+}

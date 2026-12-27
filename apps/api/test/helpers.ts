@@ -1,3 +1,4 @@
+import type { RaidDetail, RaidInput, SignupInput } from '@frp/shared';
 import { buildApp } from '../src/app.ts';
 import type { BlizzardCharacter, BlizzardClient } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
@@ -69,4 +70,44 @@ export async function setup(blizzard: BlizzardClient = fakeBlizzard()) {
   }
 
   return { app, db, clock, login };
+}
+
+export type Player = Awaited<ReturnType<Awaited<ReturnType<typeof setup>>['login']>>;
+
+export const raidInput = (over: Partial<RaidInput> = {}) => ({
+  title: 'Hyjal du mercredi',
+  instance: 'hyjal-summit',
+  startsAt: '2027-01-13T19:30:00.000Z',
+  groupSize: 20,
+  ...over,
+});
+
+/** Raid ouvert créé par le compte 1. Chaque compte n, de 1 à 5, possède le personnage n. */
+export async function setupRaid() {
+  const blizzard = fakeBlizzard(
+    Object.fromEntries([1, 2, 3, 4, 5].map((n) => [n, [character(n)]])),
+  );
+  const ctx = await setup(blizzard);
+  const owner = await ctx.login('1');
+  const created: RaidDetail = (await owner.call('POST', '/api/raids', raidInput())).json();
+  const url = `/api/raids/${created.id}`;
+
+  const read = async (player: Player): Promise<RaidDetail> =>
+    (await player.call('GET', url)).json();
+  const signup = (player: Player, characterId: number, over: Partial<SignupInput> = {}) =>
+    player.call('PUT', `${url}/signup`, {
+      characterId,
+      role: 'dps',
+      attendance: 'present',
+      ...over,
+    });
+  /** Connecte le compte n et l'inscrit ; renvoie aussi ses identifiants. */
+  const join = async (n: number, over: Partial<SignupInput> = {}) => {
+    const player = await ctx.login(String(n));
+    const raid: RaidDetail = (await signup(player, n, over)).json();
+    const mine = raid.signups.find((s) => s.playerName === `Joueur${n}`);
+    if (!mine) throw new Error(`inscription du compte ${n} refusée`);
+    return { ...player, signupId: mine.id, userId: mine.userId };
+  };
+  return { ...ctx, blizzard, owner, url, read, signup, join };
 }

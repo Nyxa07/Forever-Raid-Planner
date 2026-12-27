@@ -19,6 +19,7 @@ import type { BlizzardClient } from './blizzard/client.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { AppError } from './errors.ts';
+import { raidRoutes } from './raids/routes.ts';
 
 /** Tout ce dont les routes dépendent, remplaçable dans les tests. */
 export interface Deps {
@@ -46,6 +47,7 @@ export async function buildApp(
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) {
+      if (err.status >= 500) req.log.warn({ err: err.cause }, err.code);
       return reply.code(err.status).send({ code: err.code, message: err.message });
     }
     if (hasZodFastifySchemaValidationErrors(err)) {
@@ -78,5 +80,6 @@ export async function buildApp(
   });
 
   authRoutes(app, deps);
+  raidRoutes(app, deps);
   return app;
 }

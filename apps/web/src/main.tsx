@@ -7,7 +7,11 @@ import { Layout } from './components/Layout.tsx';
 import './index.css';
 import { RequestError } from './lib/api.ts';
 import { CharactersPage } from './pages/CharactersPage.tsx';
+import { EditRaidPage } from './pages/EditRaidPage.tsx';
+import { NewRaidPage } from './pages/NewRaidPage.tsx';
+import { RaidPage } from './pages/RaidPage.tsx';
 import { RaidsPage } from './pages/RaidsPage.tsx';
+import { RosterPage } from './pages/RosterPage.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +28,10 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/', element: <RaidsPage /> },
+      { path: '/raids/nouveau', element: <NewRaidPage /> },
+      { path: '/raids/:id', element: <RaidPage /> },
+      { path: '/raids/:id/modifier', element: <EditRaidPage /> },
+      { path: '/raids/:id/groupes', element: <RosterPage /> },
       { path: '/personnages', element: <CharactersPage /> },
       { path: '*', element: <NotFound /> },
     ],

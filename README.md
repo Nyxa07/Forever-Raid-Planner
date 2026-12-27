@@ -21,6 +21,7 @@ L'app est sur http://localhost:8100 et l'API sur http://localhost:4100. Si un po
 | Commande              | Effet                                                                 |
 | --------------------- | --------------------------------------------------------------------- |
 | `npm run dev`         | API et front, avec rechargement                                       |
+| `npm run demo`        | App d'essai sur http://localhost:8110, sans Battle.net ni base réelle |
 | `npm run check`       | Lint, types et tests                                                  |
 | `npm run format`      | Mise en forme                                                         |
 | `npm run db:generate` | Nouvelle migration après un changement de `apps/api/src/db/schema.ts` |

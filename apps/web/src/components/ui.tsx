@@ -1,5 +1,6 @@
-import { CLASS_COLORS } from '@frp/shared';
+import type { UseQueryResult } from '@tanstack/react-query';
 import type { ComponentProps, ReactNode } from 'react';
+import { classColor } from '../lib/colors.ts';
 
 const VARIANTS = {
   primary: 'bg-accent text-ink hover:brightness-110',
@@ -54,10 +55,44 @@ export function PageTitle({ children, action }: { children: ReactNode; action?: 
   );
 }
 
+const BADGES = {
+  neutral: 'border-line text-muted',
+  accent: 'border-accent/50 text-accent',
+  ok: 'border-ok/50 text-ok',
+  danger: 'border-danger/50 text-danger',
+};
+
+export function Badge({
+  tone = 'neutral',
+  children,
+}: {
+  tone?: keyof typeof BADGES;
+  children: ReactNode;
+}) {
+  return (
+    <span className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${BADGES[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** À afficher tant qu'une requête n'a pas de données : chargement, ou erreur avec nouvel essai. */
+export function LoadState({ query }: { query: UseQueryResult }) {
+  if (!query.isError) return <p className="text-muted">Chargement…</p>;
+  return (
+    <Notice tone="error">
+      <p className="mb-3">{query.error.message}</p>
+      <Button variant="secondary" disabled={query.isFetching} onClick={() => query.refetch()}>
+        Réessayer
+      </Button>
+    </Notice>
+  );
+}
+
 /** Nom d'un personnage dans la couleur de sa classe, comme en jeu. */
 export function ClassName({ classId, children }: { classId: number; children: ReactNode }) {
   return (
-    <span className="font-medium" style={{ color: CLASS_COLORS[classId] }}>
+    <span className="font-medium" style={{ color: classColor(classId) }}>
       {children}
     </span>
   );

@@ -1,0 +1,28 @@
+import { useState } from 'react';
+import { inputClass } from '../form.tsx';
+
+/** Nom modifiable sur place, enregistré en quittant le champ ou avec Entrée. */
+export function GroupName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  function commit() {
+    if (draft !== null) onRename(draft);
+    setDraft(null);
+  }
+
+  return (
+    <h2>
+      <input
+        aria-label="Nom du groupe"
+        className={`${inputClass} font-semibold`}
+        maxLength={40}
+        value={draft ?? name}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+    </h2>
+  );
+}

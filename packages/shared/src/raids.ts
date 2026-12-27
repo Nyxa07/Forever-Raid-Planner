@@ -43,7 +43,7 @@ export type Signup = z.infer<typeof signupSchema>;
 
 export const rosterGroupSchema = z.object({
   name: z.string().trim().min(1).max(40),
-  signupIds: z.array(z.number().int()).max(40),
+  signupIds: z.array(z.number().int()),
 });
 
 /** Un inscrit absent des groupes et des remplaçants est « à placer ». */
