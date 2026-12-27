@@ -4,7 +4,7 @@ import { character, fakeBlizzard, setup } from './helpers.ts';
 
 const days = (from: Date, n: number) => new Date(from.getTime() + n * 86_400_000);
 
-it('rafraîchit les personnages retrouvés et efface les données de plus de 29 jours', async () => {
+it('rafraîchit les personnages retrouvés et efface les données trop anciennes', async () => {
   const blizzard = fakeBlizzard({ 7: [character(1), character(2)], 8: [character(3)] });
   // 1 existe toujours ; le nom de 2 a été repris par un autre personnage ; 3 est introuvable.
   blizzard.character = async (slug) => {

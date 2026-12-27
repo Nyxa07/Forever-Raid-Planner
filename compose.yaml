@@ -1,0 +1,29 @@
+services:
+  api:
+    build: { context: ., target: api }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?à renseigner dans .env}
+      API_HOST: 0.0.0.0
+      API_PORT: 4100
+      DATABASE_PATH: ./data/app.db
+    volumes:
+      - data:/app/data
+
+  # Seul service exposé. Il obtient et renouvelle le certificat HTTPS.
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

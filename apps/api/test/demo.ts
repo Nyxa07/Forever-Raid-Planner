@@ -305,7 +305,7 @@ ${items.join('\n')}
 const db = openDb(':memory:');
 const raidId = seed(db, new Date());
 const app = await buildApp(
-  { db, blizzard, config: { webUrl: WEB_URL }, now: () => new Date() },
+  { db, blizzard, config: { webUrl: WEB_URL, behindProxy: false }, now: () => new Date() },
   { level: 'warn' },
 );
 app.get<{ Querystring: { state?: string } }>('/demo/authorize', (req, reply) =>

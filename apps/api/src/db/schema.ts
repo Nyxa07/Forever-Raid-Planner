@@ -8,7 +8,7 @@ export const users = sqliteTable('users', {
   id: integer('id').primaryKey(),
   /** Identifiant de compte renvoyé par Battle.net. */
   bnetId: text('bnet_id').notNull().unique(),
-  /** Donnée Blizzard : effacée 29 jours après la dernière connexion. */
+  /** Donnée Blizzard : effacée après `RETENTION_DAYS` sans connexion. */
   battletag: text('battletag'),
   lastLoginAt: timestamp('last_login_at').notNull(),
 });

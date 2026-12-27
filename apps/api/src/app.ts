@@ -25,7 +25,7 @@ import { raidRoutes } from './raids/routes.ts';
 export interface Deps {
   db: Db;
   blizzard: BlizzardClient;
-  config: Pick<Config, 'webUrl'>;
+  config: Pick<Config, 'webUrl' | 'behindProxy'>;
   now: () => Date;
 }
 
@@ -41,7 +41,10 @@ export async function buildApp(
   deps: Deps,
   logger: FastifyServerOptions['logger'] = false,
 ): Promise<App> {
-  const app: App = Fastify({ logger }).withTypeProvider<ZodTypeProvider>();
+  const app: App = Fastify({
+    logger,
+    trustProxy: deps.config.behindProxy,
+  }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 

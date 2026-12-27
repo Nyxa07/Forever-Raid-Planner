@@ -26,6 +26,21 @@ L'app est sur http://localhost:8100 et l'API sur http://localhost:4100. Si un po
 | `npm run format`      | Mise en forme                                                              |
 | `npm run db:generate` | Nouvelle migration après un changement de `apps/api/src/db/schema.ts`      |
 
+## Héberger
+
+Docker lance l'API et Caddy, qui sert le front et gère le certificat HTTPS. Il faut un domaine qui
+pointe vers le serveur et les ports 80 et 443 ouverts.
+
+1. Déclarer aussi `https://<domaine>/auth/callback` comme Redirect URL sur le portail Battle.net.
+2. Sur le serveur, cloner le dépôt et créer `.env` avec `CLIENT_ID`, `CLIENT_SECRET` et
+   `PUBLIC_URL=https://<domaine>`.
+3. `docker compose up -d --build`, puis `git pull` et la même commande à chaque mise à jour.
+
+La base est copiée chaque jour, sept jours de suite, à côté d'elle : cela protège d'une erreur, pas de
+la perte du serveur. Pour en récupérer une copie :
+`docker compose cp api:/app/data/backups ./sauvegardes`. Ces copies contiennent des données Blizzard
+et ne doivent pas être gardées plus de sept jours.
+
 ## Structure
 
 - `packages/shared` : contrat entre l'API et le front (schémas Zod), données de jeu, fuseau horaire.

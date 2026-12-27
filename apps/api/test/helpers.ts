@@ -43,7 +43,12 @@ export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {})
 export async function setup(blizzard: BlizzardClient = fakeBlizzard()) {
   const clock = { now: new Date('2027-01-10T12:00:00Z') };
   const db = openDb(':memory:');
-  const app = await buildApp({ db, blizzard, config: { webUrl: WEB }, now: () => clock.now });
+  const app = await buildApp({
+    db,
+    blizzard,
+    config: { webUrl: WEB, behindProxy: false },
+    now: () => clock.now,
+  });
 
   /** Parcourt la vraie connexion et renvoie un client HTTP authentifié. */
   async function login(account: string, returnTo = '/') {

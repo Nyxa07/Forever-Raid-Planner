@@ -5,7 +5,7 @@ import type { Db } from './db/index.ts';
 import { characters, sessions, users } from './db/schema.ts';
 
 const DAY_MS = 86_400_000;
-const REFRESH_AFTER_DAYS = 20;
+const REFRESH_AFTER_DAYS = 14;
 
 /** Rafraîchit les personnages vieillissants, puis efface toute donnée Blizzard trop ancienne. */
 export async function runMaintenance(
