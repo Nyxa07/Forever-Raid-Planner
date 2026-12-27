@@ -1,0 +1,27 @@
+import { expect, it } from 'vitest';
+import { runMaintenance } from '../src/maintenance.ts';
+import { character, fakeBlizzard, setup } from './helpers.ts';
+
+const days = (from: Date, n: number) => new Date(from.getTime() + n * 86_400_000);
+
+it('rafraîchit les personnages retrouvés et efface les données de plus de 29 jours', async () => {
+  const blizzard = fakeBlizzard({ 7: [character(1), character(2)], 8: [character(3)] });
+  // 1 existe toujours ; le nom de 2 a été repris par un autre personnage ; 3 est introuvable.
+  blizzard.character = async (slug) => {
+    if (slug === 'perso1-test') return character(1, { level: 61 });
+    if (slug === 'perso2-test') return character(99);
+    return null;
+  };
+  const { db, clock, login } = await setup(blizzard);
+  await login('7');
+  await login('8');
+  const start = clock.now;
+
+  await runMaintenance(db, blizzard, days(start, 21));
+  expect(await db.query.characters.findMany()).toHaveLength(3);
+
+  await runMaintenance(db, blizzard, days(start, 30));
+  expect(await db.query.characters.findMany()).toMatchObject([{ id: 1, level: 61 }]);
+  expect((await db.query.users.findMany()).map((u) => u.battletag)).toEqual([null, null]);
+  expect(await db.query.sessions.findMany()).toEqual([]);
+});

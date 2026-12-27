@@ -1,0 +1,72 @@
+import { buildApp } from '../src/app.ts';
+import type { BlizzardCharacter, BlizzardClient } from '../src/blizzard/client.ts';
+import { openDb } from '../src/db/index.ts';
+
+export const WEB = 'http://localhost:8000';
+
+export function character(id: number, over: Partial<BlizzardCharacter> = {}): BlizzardCharacter {
+  return {
+    id,
+    name: `Perso${id}`,
+    surname: 'Test',
+    slug: `perso${id}-test`,
+    level: 60,
+    classId: 1,
+    className: 'Guerrier',
+    raceName: 'Orc',
+    faction: 'HORDE',
+    rulesetName: 'Normal',
+    ...over,
+  };
+}
+
+/** Battle.net simulé : le code OAuth « 7 » connecte le compte 7, avec les personnages donnés. */
+export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {}) {
+  const client: BlizzardClient = {
+    authorizeUrl: (state) => `https://bnet.test/authorize?state=${state}`,
+    exchangeCode: async (code) => `token-${code}`,
+    account: async (token) => {
+      const id = token.replace('token-', '');
+      return { id, battletag: `Joueur${id}#1234` };
+    },
+    accountCharacters: async (token) => accounts[token.replace('token-', '')] ?? [],
+    character: async () => null,
+    equipment: async () => null,
+  };
+  return client;
+}
+
+export async function setup(blizzard: BlizzardClient = fakeBlizzard()) {
+  const clock = { now: new Date('2027-01-10T12:00:00Z') };
+  const db = openDb(':memory:');
+  const app = await buildApp({ db, blizzard, config: { webUrl: WEB }, now: () => clock.now });
+
+  /** Parcourt la vraie connexion et renvoie un client HTTP authentifié. */
+  async function login(account: string, returnTo = '/') {
+    const start = await app.inject({ url: '/api/auth/login', query: { returnTo } });
+    const state = new URL(start.headers.location as string).searchParams.get('state') ?? '';
+    const pending = start.cookies[0];
+    const done = await app.inject({
+      url: '/auth/callback',
+      query: { code: account, state },
+      cookies: { [pending?.name ?? '']: pending?.value ?? '' },
+    });
+    const session = done.cookies.find((c) => c.name === 'frp_session');
+    const cookies = { frp_session: session?.value ?? '' };
+    const call = (
+      method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+      url: string,
+      body?: object,
+    ) =>
+      app.inject({
+        method,
+        url,
+        cookies,
+        headers: { origin: WEB },
+        ...(body && { payload: body }),
+      });
+    return { location: done.headers.location as string, call };
+  }
+
+  return { app, db, clock, login };
+}

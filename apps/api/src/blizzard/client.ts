@@ -1,0 +1,292 @@
+import type { Faction } from '@frp/shared';
+import { z } from 'zod';
+
+/** Un personnage tel que l'app le connaît, débarrassé du format Blizzard. */
+export interface BlizzardCharacter {
+  id: number;
+  name: string;
+  surname: string;
+  slug: string;
+  level: number;
+  classId: number;
+  className: string;
+  raceName: string;
+  faction: Faction;
+  rulesetName: string | null;
+}
+
+export interface BlizzardItem {
+  slot: string;
+  slotName: string;
+  itemId: number;
+  name: string;
+  quality: string;
+  itemLevel: number | null;
+  iconUrl: string | null;
+  enchantments: string[];
+}
+
+/** Seule porte vers Battle.net. L'API Forever n'est pas documentée : toute surprise se traite ici. */
+export interface BlizzardClient {
+  authorizeUrl(state: string): string;
+  /** Échange le code OAuth contre un token utilisateur, à ne jamais conserver. */
+  exchangeCode(code: string): Promise<string>;
+  account(userToken: string): Promise<{ id: string; battletag: string }>;
+  accountCharacters(userToken: string): Promise<BlizzardCharacter[]>;
+  /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, ou partage désactivé. */
+  character(slug: string): Promise<BlizzardCharacter | null>;
+  equipment(slug: string): Promise<BlizzardItem[] | null>;
+}
+
+export class BlizzardError extends Error {
+  readonly status: number | null;
+
+  constructor(message: string, status: number | null) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const OAUTH = 'https://oauth.battle.net';
+const TIMEOUT_MS = 10_000;
+const MAX_CONCURRENT = 20;
+const DAY_MS = 86_400_000;
+
+const named = z.object({ id: z.number(), name: z.string().nullish() });
+const factionField = z
+  .object({ type: z.string() })
+  .nullish()
+  .transform((f): Faction => (f?.type === 'ALLIANCE' || f?.type === 'HORDE' ? f.type : 'NEUTRAL'));
+
+const baseCharacter = z.object({
+  id: z.number(),
+  name: z.string(),
+  surname: z.string().nullish(),
+  slug: z.string().nullish(),
+  level: z.number(),
+  faction: factionField,
+  ruleset: z.object({ name: z.string().nullish() }).nullish(),
+});
+const listedCharacter = baseCharacter.extend({ playable_class: named, playable_race: named });
+const profileCharacter = baseCharacter.extend({ character_class: named, race: named });
+
+const equipped = z.object({
+  item: z.object({ id: z.number() }),
+  slot: z.object({ type: z.string(), name: z.string().nullish() }),
+  name: z.string().nullish(),
+  quality: z.object({ type: z.string() }).nullish(),
+  level: z.object({ value: z.number() }).nullish(),
+  enchantments: z.array(z.object({ display_string: z.string().nullish() })).nullish(),
+});
+
+/** Forever adresse un personnage par « prénom-nom » en minuscules, sans royaume. */
+export function characterSlug(name: string, surname: string): string {
+  return [name, surname].filter(Boolean).join('-').toLowerCase();
+}
+
+function toCharacter(
+  c: z.infer<typeof baseCharacter>,
+  cls: z.infer<typeof named>,
+  race: z.infer<typeof named>,
+): BlizzardCharacter {
+  const surname = c.surname ?? '';
+  return {
+    id: c.id,
+    name: c.name,
+    surname,
+    slug: c.slug ?? characterSlug(c.name, surname),
+    level: c.level,
+    classId: cls.id,
+    className: cls.name ?? 'Classe inconnue',
+    raceName: race.name ?? 'Race inconnue',
+    faction: c.faction,
+    rulesetName: c.ruleset?.name ?? null,
+  };
+}
+
+/** Garde les entrées valides : un personnage au format inattendu ne doit pas bloquer les autres. */
+function keepValid<T>(schema: z.ZodType<T>, entries: unknown[]): T[] {
+  return entries.flatMap((entry) => {
+    const parsed = schema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+export interface BlizzardOptions {
+  clientId: string;
+  clientSecret: string;
+  region: string;
+  redirectUri: string;
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
+  const { clientId, clientSecret, region, redirectUri } = options;
+  const doFetch = options.fetch ?? fetch;
+  const now = options.now ?? Date.now;
+  const api = `https://${region}.api.blizzard.com`;
+
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  let appToken: { value: string; expiresAt: number } | null = null;
+  const itemCache = new Map<string, { value: unknown; expiresAt: number }>();
+
+  async function request(url: string, init: RequestInit): Promise<Response> {
+    if (active >= MAX_CONCURRENT) await new Promise<void>((resolve) => waiting.push(resolve));
+    else active++;
+    try {
+      return await doFetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (cause) {
+      throw new BlizzardError(`Battle.net injoignable (${(cause as Error).name})`, null);
+    } finally {
+      // Une requête en attente reprend directement la place libérée.
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  }
+
+  async function token(body: Record<string, string>) {
+    const res = await request(`${OAUTH}/token`, {
+      method: 'POST',
+      headers: {
+        authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams(body),
+    });
+    if (!res.ok) throw new BlizzardError('Battle.net a refusé la connexion', res.status);
+    return z.object({ access_token: z.string(), expires_in: z.number() }).parse(await res.json());
+  }
+
+  async function getAppToken(): Promise<string> {
+    if (!appToken || appToken.expiresAt <= now()) {
+      const t = await token({ grant_type: 'client_credentials' });
+      appToken = { value: t.access_token, expiresAt: now() + (t.expires_in - 300) * 1000 };
+    }
+    return appToken.value;
+  }
+
+  /** Renvoie null sur 404, lève BlizzardError sur tout autre échec. */
+  async function get(
+    path: string,
+    kind: 'profile' | 'static',
+    userToken?: string,
+  ): Promise<unknown | null> {
+    const url = `${api}${path}?namespace=${kind}-forever-${region}&locale=fr_FR`;
+    const bearer = userToken ?? (await getAppToken());
+    const res = await request(url, { headers: { authorization: `Bearer ${bearer}` } });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new BlizzardError(`Réponse ${res.status} de l'API Blizzard`, res.status);
+    return res.json();
+  }
+
+  /** Données d'objet : stables et partagées, gardées un jour. Un échec vaut « inconnu ». */
+  async function itemData<T>(path: string, schema: z.ZodType<T>): Promise<T | null> {
+    const hit = itemCache.get(path);
+    if (hit && hit.expiresAt > now()) return hit.value as T | null;
+    try {
+      const parsed = schema.safeParse(await get(path, 'static'));
+      const value = parsed.success ? parsed.data : null;
+      itemCache.set(path, { value, expiresAt: now() + DAY_MS });
+      return value;
+    } catch {
+      return null;
+    }
+  }
+
+  async function itemIcon(id: number): Promise<string | null> {
+    const media = await itemData(
+      `/data/wow/media/item/${id}`,
+      z.object({ assets: z.array(z.object({ key: z.string(), value: z.string() })) }),
+    );
+    return media?.assets.find((a) => a.key === 'icon')?.value ?? null;
+  }
+
+  async function itemLevel(id: number): Promise<number | null> {
+    const item = await itemData(`/data/wow/item/${id}`, z.object({ level: z.number() }));
+    return item?.level ?? null;
+  }
+
+  return {
+    authorizeUrl(state) {
+      const query = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid wow.profile',
+        state,
+      });
+      return `${OAUTH}/authorize?${query}`;
+    },
+
+    async exchangeCode(code) {
+      const t = await token({ grant_type: 'authorization_code', code, redirect_uri: redirectUri });
+      return t.access_token;
+    },
+
+    async account(userToken) {
+      const res = await request(`${OAUTH}/userinfo`, {
+        headers: { authorization: `Bearer ${userToken}` },
+      });
+      if (!res.ok) throw new BlizzardError('Compte Battle.net illisible', res.status);
+      const info = z
+        .object({ sub: z.string(), battletag: z.string().default('Joueur') })
+        .parse(await res.json());
+      return { id: info.sub, battletag: info.battletag };
+    },
+
+    async accountCharacters(userToken) {
+      const body = await get('/profile/user/wow', 'profile', userToken);
+      if (!body) return [];
+      const { wow_accounts } = z
+        .object({
+          wow_accounts: z
+            .array(z.object({ characters: z.array(z.unknown()).default([]) }))
+            .default([]),
+        })
+        .parse(body);
+      const entries = wow_accounts.flatMap((a) => a.characters);
+      return keepValid(listedCharacter, entries).map((c) =>
+        toCharacter(c, c.playable_class, c.playable_race),
+      );
+    },
+
+    async character(slug) {
+      const body = await get(`/profile/wow/character/${encodeURIComponent(slug)}`, 'profile');
+      if (!body) return null;
+      const parsed = profileCharacter.safeParse(body);
+      if (!parsed.success) throw new BlizzardError('Fiche personnage au format inattendu', null);
+      return toCharacter(parsed.data, parsed.data.character_class, parsed.data.race);
+    },
+
+    async equipment(slug) {
+      const body = await get(
+        `/profile/wow/character/${encodeURIComponent(slug)}/equipment`,
+        'profile',
+      );
+      if (!body) return null;
+      const { equipped_items } = z
+        .object({ equipped_items: z.array(z.unknown()).default([]) })
+        .parse(body);
+      return Promise.all(
+        keepValid(equipped, equipped_items).map(async (i): Promise<BlizzardItem> => {
+          const [iconUrl, level] = await Promise.all([
+            itemIcon(i.item.id),
+            i.level?.value ?? itemLevel(i.item.id),
+          ]);
+          return {
+            slot: i.slot.type,
+            slotName: i.slot.name ?? i.slot.type,
+            itemId: i.item.id,
+            name: i.name ?? `Objet ${i.item.id}`,
+            quality: i.quality?.type ?? 'COMMON',
+            itemLevel: level,
+            iconUrl,
+            enchantments: (i.enchantments ?? []).flatMap((e) => e.display_string ?? []),
+          };
+        }),
+      );
+    },
+  };
+}

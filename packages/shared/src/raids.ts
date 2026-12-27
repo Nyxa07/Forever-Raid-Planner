@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import { characterSchema } from './characters.ts';
+import { ATTENDANCES, INSTANCE_IDS, ROLES } from './wow.ts';
+
+/** `closed` ferme les inscriptions ; elles se ferment aussi d'elles-mêmes à l'heure du raid. */
+export const raidStatusSchema = z.enum(['open', 'closed', 'cancelled']);
+export type RaidStatus = z.infer<typeof raidStatusSchema>;
+
+export const raidInputSchema = z.object({
+  title: z.string().trim().min(1, 'Titre obligatoire').max(80),
+  instance: z.enum(INSTANCE_IDS),
+  startsAt: z.iso.datetime(),
+  groupSize: z.number().int().min(5).max(40),
+  description: z.string().trim().max(1000).default(''),
+});
+export type RaidInput = z.infer<typeof raidInputSchema>;
+
+export const raidPatchSchema = raidInputSchema
+  .extend({ description: z.string().trim().max(1000), status: raidStatusSchema })
+  .partial();
+export type RaidPatch = z.infer<typeof raidPatchSchema>;
+
+export const signupInputSchema = z.object({
+  characterId: z.number().int(),
+  role: z.enum(ROLES),
+  attendance: z.enum(ATTENDANCES),
+  comment: z.string().trim().max(200).default(''),
+});
+export type SignupInput = z.infer<typeof signupInputSchema>;
+
+export const signupSchema = z.object({
+  id: z.number().int(),
+  userId: z.number().int(),
+  playerName: z.string(),
+  /** null quand les données Blizzard du personnage ont expiré. */
+  character: characterSchema.nullable(),
+  role: z.enum(ROLES),
+  attendance: z.enum(ATTENDANCES),
+  comment: z.string(),
+  updatedAt: z.iso.datetime(),
+});
+export type Signup = z.infer<typeof signupSchema>;
+
+export const rosterGroupSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  signupIds: z.array(z.number().int()).max(40),
+});
+
+/** Un inscrit absent des groupes et des remplaçants est « à placer ». */
+export const rosterSchema = z.object({
+  groups: z.array(rosterGroupSchema).max(10),
+  bench: z.array(z.number().int()),
+});
+export type Roster = z.infer<typeof rosterSchema>;
+
+/** `version` est celle lue par le client : un enregistrement concurrent renvoie 409. */
+export const rosterInputSchema = rosterSchema.extend({ version: z.number().int() });
+export type RosterInput = z.infer<typeof rosterInputSchema>;
+
+export const publicationInputSchema = z.object({ published: z.boolean() });
+
+export const roleCountsSchema = z.object({
+  tank: z.number().int(),
+  healer: z.number().int(),
+  dps: z.number().int(),
+});
+
+export const raidSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  instance: z.enum(INSTANCE_IDS),
+  startsAt: z.iso.datetime(),
+  groupSize: z.number().int(),
+  status: raidStatusSchema,
+  /** Inscrits présents, par rôle. */
+  presentByRole: roleCountsSchema,
+  isManager: z.boolean(),
+  myAttendance: z.enum(ATTENDANCES).nullable(),
+});
+export type RaidSummary = z.infer<typeof raidSummarySchema>;
+
+export const raidDetailSchema = raidSummarySchema.extend({
+  description: z.string(),
+  /** Vrai si l'utilisateur peut encore s'inscrire ou modifier son inscription. */
+  signupsOpen: z.boolean(),
+  isOwner: z.boolean(),
+  managers: z.array(z.object({ userId: z.number().int(), name: z.string(), isOwner: z.boolean() })),
+  signups: z.array(signupSchema),
+  rosterPublished: z.boolean(),
+  /** null pour un joueur tant que les groupes ne sont pas publiés. */
+  roster: rosterSchema.extend({ version: z.number().int() }).nullable(),
+});
+export type RaidDetail = z.infer<typeof raidDetailSchema>;

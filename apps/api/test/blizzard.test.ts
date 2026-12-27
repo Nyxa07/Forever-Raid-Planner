@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { createBlizzardClient } from '../src/blizzard/client.ts';
+
+/** Faux réseau : associe un chemin à sa réponse, 404 sinon. */
+function clientFor(routes: Record<string, unknown>) {
+  const calls: string[] = [];
+  const client = createBlizzardClient({
+    clientId: 'id',
+    clientSecret: 'secret',
+    region: 'eu',
+    redirectUri: 'http://localhost:4000/auth/callback',
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      calls.push(decodeURIComponent(url.pathname) + url.search);
+      if (url.pathname === '/token')
+        return Response.json({ access_token: 'app', expires_in: 86_399 });
+      const body = routes[decodeURIComponent(url.pathname)];
+      if (body === 500) return new Response('panne', { status: 500 });
+      return body ? Response.json(body) : new Response('{}', { status: 404 });
+    },
+  });
+  return { client, calls };
+}
+
+const listed = {
+  id: 42,
+  name: 'Sédexus',
+  surname: 'Shimizu',
+  level: 60,
+  playable_class: { id: 1, name: 'Guerrier' },
+  playable_race: { id: 2, name: 'Orc' },
+  faction: { type: 'HORDE', name: 'Horde' },
+  ruleset: { id: 2, name: 'Normal' },
+};
+
+describe('client Blizzard', () => {
+  it('lit les personnages Forever et ignore une entrée illisible', async () => {
+    const { client, calls } = clientFor({
+      '/profile/user/wow': {
+        wow_accounts: [
+          { characters: [listed, { id: 'cassé' }] },
+          { characters: [{ ...listed, id: 43 }] },
+        ],
+      },
+    });
+    const characters = await client.accountCharacters('jeton');
+    expect(characters.map((c) => c.id)).toEqual([42, 43]);
+    expect(characters[0]).toMatchObject({
+      slug: 'sédexus-shimizu',
+      className: 'Guerrier',
+      faction: 'HORDE',
+    });
+    expect(calls[0]).toContain('namespace=profile-forever-eu');
+  });
+
+  it('distingue un personnage introuvable d’une panne', async () => {
+    const { client } = clientFor({ '/profile/wow/character/en-panne': 500 });
+    expect(await client.character('inconnu-x')).toBeNull();
+    await expect(client.character('en-panne')).rejects.toThrow('500');
+  });
+
+  it("complète le niveau d'objet manquant et tolère un objet absent de l'API", async () => {
+    const piece = (id: number, slot: string, level?: number) => ({
+      item: { id },
+      slot: { type: slot, name: slot },
+      name: `Objet ${id}`,
+      quality: { type: 'EPIC' },
+      ...(level && { level: { value: level } }),
+    });
+    const { client } = clientFor({
+      '/profile/wow/character/a-b/equipment': {
+        equipped_items: [piece(1, 'HEAD', 66), piece(2, 'CHEST'), piece(3, 'LEGS')],
+      },
+      '/data/wow/item/2': { level: 71 },
+      '/data/wow/media/item/1': { assets: [{ key: 'icon', value: 'https://render.test/1.jpg' }] },
+    });
+    const items = await client.equipment('a-b');
+    expect(items?.map((i) => i.itemLevel)).toEqual([66, 71, null]);
+    expect(items?.map((i) => i.iconUrl)).toEqual(['https://render.test/1.jpg', null, null]);
+  });
+});
