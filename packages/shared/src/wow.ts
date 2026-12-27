@@ -1,13 +1,19 @@
 /** Raids ouverts sur WoW Forever, sous leur nom français officiel. Saisis à la main : le journal des donjons de l'API est vide. */
 export const INSTANCES = {
-  'barrow-deeps': { name: 'Profondeurs des Saisons', groupSize: 10 },
-  'hyjal-summit': { name: "Sommet d'Hyjal", groupSize: 20 },
-  onyxia: { name: "Repaire d'Onyxia", groupSize: 40 },
-  other: { name: 'Autre', groupSize: 10 },
+  'barrow-deeps': { name: 'Profondeurs des Saisons', raidSize: 10 },
+  'hyjal-summit': { name: "Sommet d'Hyjal", raidSize: 20 },
+  onyxia: { name: "Repaire d'Onyxia", raidSize: 40 },
+  other: { name: 'Autre', raidSize: 10 },
 } as const;
 
 export type InstanceId = keyof typeof INSTANCES;
 export const INSTANCE_IDS = Object.keys(INSTANCES) as [InstanceId, ...InstanceId[]];
+
+/** Un groupe compte cinq joueurs, comme en jeu. */
+export const GROUP_SIZE = 5;
+
+/** Nombre de groupes d'un raid : de quoi asseoir tout le monde, le dernier pouvant être incomplet. */
+export const groupCount = (raidSize: number) => Math.ceil(raidSize / GROUP_SIZE);
 
 export const ROLES = ['tank', 'healer', 'dps'] as const;
 export type Role = (typeof ROLES)[number];

@@ -1,0 +1,1 @@
+ALTER TABLE `raids` RENAME COLUMN "group_size" TO "raid_size";

@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import type { RaidInput, RaidPatch, RosterInput, SignupInput } from '@frp/shared';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import {
+  groupCount,
+  type RaidInput,
+  type RaidPatch,
+  type RosterInput,
+  type SignupInput,
+} from '@frp/shared';
+import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { isInGuild } from '../characters/store.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, groupMembers, groups, raidManagers, raids, signups } from '../db/schema.ts';
@@ -25,15 +31,39 @@ function requireOwnGuild(db: DbOrTx, userId: number, guildId: number | null) {
   }
 }
 
-/** Crée un raid et renvoie son identifiant. */
+/**
+ * Donne au raid le nombre de groupes que demande sa taille. Les joueurs d'un groupe retiré
+ * redeviennent « à placer ».
+ */
+function fitGroups(tx: DbOrTx, raidId: string, raidSize: number) {
+  const wanted = groupCount(raidSize);
+  const current = tx
+    .select({ id: groups.id })
+    .from(groups)
+    .where(eq(groups.raidId, raidId))
+    .all().length;
+  tx.delete(groups)
+    .where(and(eq(groups.raidId, raidId), gte(groups.position, wanted)))
+    .run();
+  for (let position = current; position < wanted; position++) {
+    tx.insert(groups)
+      .values({ raidId, name: `Groupe ${position + 1}`, position })
+      .run();
+  }
+}
+
+/** Crée un raid, avec ses groupes vides, et renvoie son identifiant. */
 export function createRaid(db: Db, ownerId: number, input: RaidInput, now: Date): string {
   const startsAt = new Date(input.startsAt);
   requireFuture(startsAt, now);
   requireOwnGuild(db, ownerId, input.guildId);
   const id = randomBytes(16).toString('base64url');
-  db.insert(raids)
-    .values({ ...input, id, ownerId, startsAt })
-    .run();
+  db.transaction((tx) => {
+    tx.insert(raids)
+      .values({ ...input, id, ownerId, startsAt })
+      .run();
+    fitGroups(tx, id, input.raidSize);
+  });
   return id;
 }
 
@@ -51,6 +81,11 @@ export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPa
       .set({ ...patch, startsAt })
       .where(eq(raids.id, raidId))
       .run();
+    const raidSize = patch.raidSize ?? raid.raidSize;
+    if (groupCount(raidSize) !== groupCount(raid.raidSize)) {
+      fitGroups(tx, raidId, raidSize);
+      bumpRosterVersion(tx, raidId);
+    }
   });
 }
 
@@ -114,6 +149,10 @@ export function saveRoster(db: Db, raidId: string, userId: number, input: Roster
     const raid = findManagedRaid(tx, raidId, userId);
     if (raid.rosterVersion !== input.version) {
       throw conflict('stale_roster', 'Les groupes ont changé entre-temps, recharge la page');
+    }
+
+    if (input.groups.length !== groupCount(raid.raidSize)) {
+      throw badRequest('invalid_roster', 'Le nombre de groupes ne suit pas la taille du raid');
     }
 
     const inRaid = tx

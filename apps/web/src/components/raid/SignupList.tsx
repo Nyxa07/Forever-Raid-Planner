@@ -1,14 +1,8 @@
-import {
-  ATTENDANCES,
-  type RaidDetail,
-  ROLE_LABELS,
-  ROLES,
-  type Role,
-  type Signup,
-} from '@frp/shared';
+import { ATTENDANCES, type RaidDetail, ROLES, type Role, type Signup } from '@frp/shared';
 import { useState } from 'react';
 import { Button, Card } from '../ui.tsx';
 import { EquipmentDialog } from './EquipmentDialog.tsx';
+import { RoleLabel } from './RoleIcon.tsx';
 import { SignupLabel } from './SignupLabel.tsx';
 
 export function SignupList({ raid, mine }: { raid: RaidDetail; mine: Signup | null }) {
@@ -63,7 +57,9 @@ function RoleCard({
   return (
     <Card className="space-y-3">
       <div>
-        <h3 className="font-semibold">{ROLE_LABELS[role]}</h3>
+        <h3 className="font-semibold">
+          <RoleLabel role={role} />
+        </h3>
         <p className="text-xs text-muted">{counts.filter(Boolean).join(' · ')}</p>
       </div>
       <ul className="space-y-3">

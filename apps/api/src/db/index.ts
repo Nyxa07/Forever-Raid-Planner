@@ -14,9 +14,12 @@ export function openDb(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const sqlite = new Database(path);
   sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('foreign_keys = ON');
   const db = drizzle(sqlite, { schema });
+  // SQLite ne change une contrainte qu'en recréant la table : clés étrangères actives, supprimer
+  // l'ancienne effacerait en cascade tout ce qui en dépend.
+  sqlite.pragma('foreign_keys = OFF');
   migrate(db, { migrationsFolder });
+  sqlite.pragma('foreign_keys = ON');
   return db;
 }
 

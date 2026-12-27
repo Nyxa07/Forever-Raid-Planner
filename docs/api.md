@@ -50,10 +50,12 @@ raid ; `PUT` la crée ou la remplace. Le personnage doit appartenir au joueur (4
 `unknown_character`). Les inscrits, leurs rôles et commentaires sont visibles par tous ceux qui
 voient le raid. `character` vaut null si ses données Blizzard ont été purgées.
 
-**Groupes.** Un groupe est un raid complet de `groupSize` places ; le dépassement est permis, le
-front le signale. Un inscrit est dans un groupe, remplaçant (`bench`), ou à placer s'il ne figure
-nulle part. Un inscrit absent ne se place pas. `PUT roster` remplace toute la répartition : un
-identifiant inconnu, en double ou absent donne 400 `invalid_roster`. L'ordre est conservé.
+**Groupes.** Un raid a `raidSize` places et, dès sa création, un groupe par tranche de 5, comme en jeu.
+Changer `raidSize` ajoute ou retire les derniers groupes, dont les joueurs redeviennent à placer. Un
+groupe peut dépasser 5 joueurs, le front le signale. Un inscrit est dans un groupe, remplaçant
+(`bench`), ou à placer s'il ne figure nulle part. Un inscrit absent ne se place pas. `PUT roster`
+remplace toute la répartition : un identifiant inconnu, en double ou absent, ou un autre nombre de
+groupes, donne 400 `invalid_roster`. L'ordre est conservé.
 
 **Concurrence.** Chaque changement de la répartition incrémente `version`, y compris quand un joueur
 placé se retire ou passe absent, ce qui libère sa place. Une version périmée donne 409

@@ -14,11 +14,11 @@ import {
   membersOf,
   movePlayer,
   type Place,
-  removeGroup,
   renameGroup,
   unplacedSignups,
 } from '../../lib/roster.ts';
-import { SignupLabel } from '../raid/SignupLabel.tsx';
+import { PlacedCount } from '../raid/GroupCounts.tsx';
+import { SignupLine } from '../raid/SignupLabel.tsx';
 import { GroupColumn } from './GroupColumn.tsx';
 import { PlaceDialog } from './PlaceDialog.tsx';
 import { cardId } from './PlayerCard.tsx';
@@ -60,6 +60,13 @@ export function RosterBoard({
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
 
+  const unplaced = unplacedSignups(roster, raid.signups);
+  const bench = membersOf(raid.signups, roster.bench);
+  const placed = membersOf(
+    raid.signups,
+    roster.groups.flatMap((group) => group.signupIds),
+  );
+
   const move = (signupId: number, to: Place) => onChange(movePlayer(roster, signupId, to));
   const onPlace = (signup: Signup, next: Element | null) =>
     setPlacing({ signup, next, moved: false });
@@ -95,39 +102,46 @@ export function RosterBoard({
       onDragEnd={drop}
       onDragCancel={() => setDragged(null)}
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-[17rem_1fr]">
         <RosterColumn
           place="unplaced"
-          title={<h2 className="font-semibold">À placer</h2>}
-          members={unplacedSignups(roster, raid.signups)}
+          header={<ListTitle title="À placer" count={unplaced.length} />}
+          members={unplaced}
           empty="Tous les joueurs disponibles sont placés."
+          detailed
+          // Sur grand écran, la liste reste sous la main à côté des groupes.
+          className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
           onPlace={onPlace}
         />
-        {roster.groups.map((group, index) => (
-          <GroupColumn
-            // biome-ignore lint/suspicious/noArrayIndexKey: un groupe n'a pas d'autre identité
-            key={index}
-            index={index}
-            name={group.name}
-            members={membersOf(raid.signups, group.signupIds)}
-            groupSize={raid.groupSize}
+        <div className="space-y-3">
+          <PlacedCount members={placed} raidSize={raid.raidSize} />
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+            {roster.groups.map((group, index) => (
+              <GroupColumn
+                // biome-ignore lint/suspicious/noArrayIndexKey: un groupe n'a pas d'autre identité
+                key={index}
+                index={index}
+                name={group.name}
+                members={membersOf(raid.signups, group.signupIds)}
+                onPlace={onPlace}
+                onRename={(name) => onChange(renameGroup(roster, index, name))}
+              />
+            ))}
+          </div>
+          <RosterColumn
+            place="bench"
+            header={<ListTitle title="Remplaçants" count={bench.length} />}
+            members={bench}
+            empty="Aucun remplaçant."
+            listClassName="grid grid-cols-2 gap-1.5 md:grid-cols-4"
             onPlace={onPlace}
-            onRename={(name) => onChange(renameGroup(roster, index, name))}
-            onRemove={() => onChange(removeGroup(roster, index))}
           />
-        ))}
-        <RosterColumn
-          place="bench"
-          title={<h2 className="font-semibold">Remplaçants</h2>}
-          members={membersOf(raid.signups, roster.bench)}
-          empty="Aucun remplaçant."
-          onPlace={onPlace}
-        />
+        </div>
       </div>
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="cursor-grabbing rounded-md border border-accent bg-raised px-3 py-2">
-            <SignupLabel signup={dragged} showRole />
+            <SignupLine signup={dragged} />
           </div>
         )}
       </DragOverlay>
@@ -135,11 +149,19 @@ export function RosterBoard({
         <PlaceDialog
           signup={placing.signup}
           roster={roster}
-          groupSize={raid.groupSize}
           onChoose={(place) => choose(placing, place)}
           onClose={() => closeDialog(placing)}
         />
       )}
     </DndContext>
+  );
+}
+
+function ListTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 px-1">
+      <h2 className="font-semibold">{title}</h2>
+      <span className="text-xs text-muted">{count}</span>
+    </div>
   );
 }

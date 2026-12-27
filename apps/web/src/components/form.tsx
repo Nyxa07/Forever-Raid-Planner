@@ -22,7 +22,7 @@ export function ChoiceGroup<T extends string>({
   onChange,
 }: {
   legend: string;
-  options: Record<T, string>;
+  options: Record<T, ReactNode>;
   value: T | null;
   onChange: (value: T) => void;
 }) {
@@ -31,7 +31,7 @@ export function ChoiceGroup<T extends string>({
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
-        {(Object.entries(options) as [T, string][]).map(([option, label]) => (
+        {(Object.entries(options) as [T, ReactNode][]).map(([option, label]) => (
           <label
             key={option}
             className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-line bg-raised px-3 text-sm has-checked:border-accent"

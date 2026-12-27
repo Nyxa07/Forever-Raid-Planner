@@ -55,7 +55,7 @@ export const raids = sqliteTable('raids', {
   title: text('title').notNull(),
   instance: text('instance').$type<InstanceId>().notNull(),
   startsAt: timestamp('starts_at').notNull(),
-  groupSize: integer('group_size').notNull(),
+  raidSize: integer('raid_size').notNull(),
   description: text('description').notNull().default(''),
   /** Guilde à laquelle le raid est réservé. Son nom se lit sur les personnages qui en font partie. */
   guildId: integer('guild_id'),

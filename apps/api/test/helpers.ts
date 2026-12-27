@@ -1,4 +1,4 @@
-import type { RaidDetail, RaidInput, SignupInput } from '@frp/shared';
+import type { RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
 import { buildApp } from '../src/app.ts';
 import type { BlizzardCharacter, BlizzardClient } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
@@ -86,10 +86,17 @@ export const raidInput = (over: Partial<RaidInput> = {}) => ({
   title: 'Hyjal du mercredi',
   instance: 'hyjal-summit',
   startsAt: '2027-01-13T19:30:00.000Z',
-  groupSize: 20,
+  raidSize: 20,
   guildId: null,
   ...over,
 });
+
+/** Complète les groupes donnés jusqu'au nombre qu'impose la taille du raid. */
+export const fillGroups = (groups: Roster['groups'] = [], raidSize = 20): Roster['groups'] =>
+  Array.from(
+    { length: raidSize / 5 },
+    (_, i) => groups[i] ?? { name: `Groupe ${i + 1}`, signupIds: [] },
+  );
 
 /** Raid ouvert créé par le compte 1. Chaque compte n, de 1 à 5, possède le personnage n. */
 export async function setupRaid() {

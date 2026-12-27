@@ -2,18 +2,23 @@ import {
   ATTENDANCE_LABELS,
   type Character,
   LIMITS,
-  ROLE_LABELS,
+  ROLES,
   type Role,
   type Signup,
   type SignupInput,
 } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router';
 import { charactersQuery, loginUrl } from '../../lib/api.ts';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';
+import { RoleLabel } from './RoleIcon.tsx';
+
+const ROLE_OPTIONS = Object.fromEntries(
+  ROLES.map((role) => [role, <RoleLabel key={role} role={role} />]),
+) as Record<Role, ReactNode>;
 
 interface Props {
   raidId: string;
@@ -81,7 +86,7 @@ function SignupFields({
           ))}
         </select>
       </Field>
-      <ChoiceGroup legend="Rôle" options={ROLE_LABELS} value={role} onChange={setRole} />
+      <ChoiceGroup legend="Rôle" options={ROLE_OPTIONS} value={role} onChange={setRole} />
       <ChoiceGroup
         legend="Présence"
         options={ATTENDANCE_LABELS}

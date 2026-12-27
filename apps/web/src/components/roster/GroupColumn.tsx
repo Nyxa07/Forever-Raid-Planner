@@ -1,7 +1,5 @@
 import type { Signup } from '@frp/shared';
-import { inviteList } from '../../lib/roster.ts';
-import { ConfirmButton } from '../ConfirmButton.tsx';
-import { CopyButton } from '../CopyButton.tsx';
+import { GroupCount } from '../raid/GroupCounts.tsx';
 import { GroupName } from './GroupName.tsx';
 import { RosterColumn } from './RosterColumn.tsx';
 
@@ -9,44 +7,29 @@ export function GroupColumn({
   index,
   name,
   members,
-  groupSize,
   onPlace,
   onRename,
-  onRemove,
 }: {
   index: number;
   name: string;
   members: Signup[];
-  groupSize: number;
   onPlace: (signup: Signup, next: Element | null) => void;
   onRename: (name: string) => void;
-  onRemove: () => void;
 }) {
-  const excess = members.length - groupSize;
   return (
     <RosterColumn
       place={index}
-      title={<GroupName name={name} onRename={onRename} />}
+      header={
+        <div className="flex items-center gap-2 pr-1">
+          <GroupName name={name} onRename={onRename} />
+          <GroupCount count={members.length} />
+        </div>
+      }
       members={members}
-      empty="Glisse un joueur ici, ou utilise « Placer… »."
+      empty="Glisse un joueur ici."
+      // La hauteur de cinq joueurs : la grille ne bouge pas à mesure qu'on la remplit.
+      className="min-h-58"
       onPlace={onPlace}
-      summary={
-        <>
-          {members.length} / {groupSize} places
-          {excess > 0 && <strong className="text-danger"> · {excess} de trop</strong>}
-        </>
-      }
-      actions={
-        <>
-          <CopyButton label="Copier les noms" text={inviteList(members)} />
-          <ConfirmButton
-            label="Supprimer"
-            question={`Supprimer « ${name} » ? Ses joueurs reviendront dans « À placer ».`}
-            confirmLabel="Oui, supprimer"
-            onConfirm={onRemove}
-          />
-        </>
-      }
     />
   );
 }

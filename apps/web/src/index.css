@@ -11,6 +11,9 @@
   --color-ok: #6fbf73;
   --color-warn: #e0a83e;
   --color-danger: #e5736b;
+  --color-tank: #6ea8f0;
+  --color-healer: #6fbf73;
+  --color-dps: #e5736b;
 }
 
 @layer base {

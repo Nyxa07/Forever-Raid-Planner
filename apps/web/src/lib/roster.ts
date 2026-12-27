@@ -1,4 +1,4 @@
-import type { RaidDetail, Role, Roster, Signup } from '@frp/shared';
+import { type RaidDetail, ROLES, type Role, type Roster, type Signup } from '@frp/shared';
 
 /** Où se trouve un inscrit : dans le groupe de ce rang, remplaçant ou encore à placer. */
 export type Place = number | 'bench' | 'unplaced';
@@ -25,13 +25,6 @@ export function movePlayer(roster: Roster, signupId: number, to: Place): Roster 
   };
 }
 
-export function addGroup(roster: Roster): Roster {
-  const names = new Set(roster.groups.map((group) => group.name));
-  let number = 1;
-  while (names.has(`Groupe ${number}`)) number++;
-  return { ...roster, groups: [...roster.groups, { name: `Groupe ${number}`, signupIds: [] }] };
-}
-
 /** Un nom vide ou inchangé laisse le groupe tel quel. */
 export function renameGroup(roster: Roster, index: number, name: string): Roster {
   const trimmed = name.trim();
@@ -42,19 +35,20 @@ export function renameGroup(roster: Roster, index: number, name: string): Roster
   };
 }
 
-/** Les joueurs du groupe supprimé redeviennent « à placer ». */
-export function removeGroup(roster: Roster, index: number): Roster {
-  return { ...roster, groups: roster.groups.filter((_, i) => i !== index) };
-}
+/** Tanks, soigneurs puis DPS, sans changer l'ordre au sein d'un rôle. */
+const byRole = (signups: Signup[]) =>
+  signups.toSorted((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
 
-/** Inscrits correspondant à `ids`, dans cet ordre ; ignore ceux qui se sont retirés depuis. */
+/** Inscrits correspondant à `ids`, rangés par rôle ; ignore ceux qui se sont retirés depuis. */
 export function membersOf(signups: Signup[], ids: number[]): Signup[] {
-  return ids.flatMap((id) => signups.find((signup) => signup.id === id) ?? []);
+  return byRole(ids.flatMap((id) => signups.find((signup) => signup.id === id) ?? []));
 }
 
 export function unplacedSignups(roster: Roster, signups: Signup[]): Signup[] {
-  return signups.filter(
-    (signup) => signup.attendance !== 'absent' && placeOf(roster, signup.id) === 'unplaced',
+  return byRole(
+    signups.filter(
+      (signup) => signup.attendance !== 'absent' && placeOf(roster, signup.id) === 'unplaced',
+    ),
   );
 }
 

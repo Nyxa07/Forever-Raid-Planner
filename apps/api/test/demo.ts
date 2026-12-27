@@ -254,7 +254,7 @@ function seed(db: Db, now: Date): string {
     const id = createRaid(
       db,
       officerId,
-      { instance: 'hyjal-summit', groupSize: 20, guildId: GUILD.guildId, ...input },
+      { instance: 'hyjal-summit', raidSize: 20, guildId: GUILD.guildId, ...input },
       at,
     );
     for (const { userId, main, role, attendance = 'present', comment = '' } of members) {
@@ -271,11 +271,13 @@ function seed(db: Db, now: Date): string {
   const ids = (attendance: Attendance) =>
     signups.filter((s) => s.attendance === attendance).map((s) => s.id);
   const present = ids('present');
-  const groups = [
-    { name: 'Groupe 1', signupIds: present.slice(0, 20) },
-    { name: 'Groupe 2', signupIds: present.slice(20) },
-  ];
-  saveRoster(db, pastId, officerId, { groups, bench: ids('maybe'), version: 0 });
+  // Les inscrits sont rangés par rôle : les distribuer un à un équilibre les groupes.
+  const groups = [0, 1, 2, 3].map((index) => ({
+    name: `Groupe ${index + 1}`,
+    signupIds: present.slice(0, 20).filter((_, i) => i % 4 === index),
+  }));
+  const bench = [...present.slice(20), ...ids('maybe')];
+  saveRoster(db, pastId, officerId, { groups, bench, version: 0 });
   publishRoster(db, pastId, officerId, true);
 
   return openRaid(

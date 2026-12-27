@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { characterSchema } from './characters.ts';
 import { LIMITS } from './limits.ts';
-import { ATTENDANCES, INSTANCE_IDS, ROLES } from './wow.ts';
+import { ATTENDANCES, groupCount, INSTANCE_IDS, ROLES } from './wow.ts';
 
 /** `closed` ferme les inscriptions ; elles se ferment aussi d'elles-mêmes à l'heure du raid. */
 export const raidStatusSchema = z.enum(['open', 'closed', 'cancelled']);
@@ -11,7 +11,7 @@ export const raidInputSchema = z.object({
   title: z.string().trim().min(1, 'Titre obligatoire').max(LIMITS.title),
   instance: z.enum(INSTANCE_IDS),
   startsAt: z.iso.datetime(),
-  groupSize: z.number().int().min(LIMITS.groupSize.min).max(LIMITS.groupSize.max),
+  raidSize: z.number().int().min(LIMITS.raidSize.min).max(LIMITS.raidSize.max),
   description: z.string().trim().max(LIMITS.description).default(''),
   /** Guilde à laquelle le raid est réservé ; null l'ouvre à toute personne ayant le lien. */
   guildId: z.number().int().nullable(),
@@ -49,9 +49,12 @@ export const rosterGroupSchema = z.object({
   signupIds: z.array(z.number().int()),
 });
 
-/** Un inscrit absent des groupes et des remplaçants est « à placer ». */
+/**
+ * Un raid a toujours `groupCount(raidSize)` groupes. Un inscrit absent des groupes et des remplaçants
+ * est « à placer ».
+ */
 export const rosterSchema = z.object({
-  groups: z.array(rosterGroupSchema).max(LIMITS.groups),
+  groups: z.array(rosterGroupSchema).max(groupCount(LIMITS.raidSize.max)),
   bench: z.array(z.number().int()),
 });
 export type Roster = z.infer<typeof rosterSchema>;
@@ -73,7 +76,7 @@ export const raidSummarySchema = z.object({
   title: z.string(),
   instance: z.enum(INSTANCE_IDS),
   startsAt: z.iso.datetime(),
-  groupSize: z.number().int(),
+  raidSize: z.number().int(),
   status: raidStatusSchema,
   /** Inscrits présents, par rôle. */
   presentByRole: roleCountsSchema,

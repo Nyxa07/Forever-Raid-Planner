@@ -1,9 +1,10 @@
-import { type RaidDetail, ROLE_LABELS, type Signup } from '@frp/shared';
+import type { RaidDetail, Signup } from '@frp/shared';
 import { useState } from 'react';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ConfirmButton } from '../ConfirmButton.tsx';
 import { Button, Card, Notice } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
+import { RoleLabel } from './RoleIcon.tsx';
 import { SignupForm } from './SignupForm.tsx';
 import { CharacterName } from './SignupLabel.tsx';
 
@@ -41,7 +42,7 @@ function Summary({ raid, mine, onEdit }: { raid: RaidDetail; mine: Signup; onEdi
       <div className="space-y-1">
         <p className="flex flex-wrap items-center gap-2">
           <CharacterName signup={mine} />
-          <span>{ROLE_LABELS[mine.role]}</span>
+          <RoleLabel role={mine.role} />
           <AttendanceBadge attendance={mine.attendance} />
         </p>
         {mine.comment && <p className="text-sm italic wrap-anywhere">« {mine.comment} »</p>}

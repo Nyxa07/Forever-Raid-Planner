@@ -7,6 +7,5 @@ export const LIMITS = {
   description: 1000,
   comment: 200,
   groupName: 40,
-  groups: 10,
-  groupSize: { min: 5, max: 40 },
+  raidSize: { min: 5, max: 40 },
 } as const;

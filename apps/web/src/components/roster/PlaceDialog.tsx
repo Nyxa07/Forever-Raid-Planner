@@ -1,4 +1,4 @@
-import type { Roster, Signup } from '@frp/shared';
+import { GROUP_SIZE, type Roster, type Signup } from '@frp/shared';
 import { useState } from 'react';
 import { type Place, placeOf } from '../../lib/roster.ts';
 import { Dialog } from '../Dialog.tsx';
@@ -8,13 +8,11 @@ import { Button } from '../ui.tsx';
 export function PlaceDialog({
   signup,
   roster,
-  groupSize,
   onChoose,
   onClose,
 }: {
   signup: Signup;
   roster: Roster;
-  groupSize: number;
   onChoose: (place: Place) => void;
   onClose: () => void;
 }) {
@@ -24,7 +22,7 @@ export function PlaceDialog({
     ...roster.groups.map((group, index) => ({
       place: index,
       label: group.name,
-      detail: `${group.signupIds.length} / ${groupSize}`,
+      detail: `${group.signupIds.length} / ${GROUP_SIZE}`,
     })),
     { place: 'bench', label: 'Remplaçants' },
     { place: 'unplaced', label: 'À placer' },

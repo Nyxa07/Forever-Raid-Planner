@@ -7,7 +7,7 @@ import { Button, buttonClass, Card, Notice } from './ui.tsx';
 export function Layout() {
   const me = useQuery(meQuery);
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4">
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4">
       <Header me={me.data ?? null} />
       <main className="flex-1 py-6">
         <LoginNotices />

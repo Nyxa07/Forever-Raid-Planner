@@ -1,13 +1,11 @@
 import type { Attendance, Role, Roster, Signup } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  addGroup,
   countByRole,
   inviteList,
   membersOf,
   movePlayer,
   placeOf,
-  removeGroup,
   renameGroup,
   unplacedSignups,
 } from './roster.ts';
@@ -75,11 +73,6 @@ describe('movePlayer', () => {
 });
 
 describe('groupes', () => {
-  it('ajoute un groupe vide avec le premier nom libre', () => {
-    expect(addGroup(roster).groups.at(-1)).toEqual({ name: 'Groupe 3', signupIds: [] });
-    expect(addGroup(removeGroup(roster, 0)).groups.at(-1)?.name).toBe('Groupe 1');
-  });
-
   it('renomme un groupe, sauf avec un nom vide ou inchangé', () => {
     expect(renameGroup(roster, 1, ' Alpha ').groups.map((g) => g.name)).toEqual([
       'Groupe 1',
@@ -87,17 +80,6 @@ describe('groupes', () => {
     ]);
     expect(renameGroup(roster, 1, '  ')).toBe(roster);
     expect(renameGroup(roster, 1, 'Groupe 2')).toBe(roster);
-  });
-
-  it('supprime un groupe et remet ses joueurs à placer', () => {
-    const next = removeGroup(roster, 0);
-    expect(next.groups.map((g) => g.name)).toEqual(['Groupe 2']);
-    expect(
-      unplacedSignups(
-        next,
-        [1, 2, 3, 4].map((id) => signup(id)),
-      ).map((s) => s.id),
-    ).toEqual([1, 2]);
   });
 });
 
@@ -107,8 +89,14 @@ describe('inscrits', () => {
     expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9]);
   });
 
-  it("garde l'ordre du groupe et ignore un joueur qui s'est retiré", () => {
-    expect(membersOf([signup(1), signup(2)], [2, 7, 1]).map((s) => s.id)).toEqual([2, 1]);
+  it('range par rôle les joueurs à placer', () => {
+    const signups = [signup(7), signup(8, 'healer'), signup(9, 'tank')];
+    expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9, 8, 7]);
+  });
+
+  it("range un groupe par rôle, puis dans son ordre, et ignore un joueur qui s'est retiré", () => {
+    const signups = [signup(1), signup(2), signup(3, 'healer'), signup(4, 'tank')];
+    expect(membersOf(signups, [2, 7, 1, 3, 4]).map((s) => s.id)).toEqual([4, 3, 2, 1]);
   });
 
   it('compte par rôle', () => {

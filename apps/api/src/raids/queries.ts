@@ -45,7 +45,7 @@ function toSummaries(db: DbOrTx, list: RaidAccess[]): RaidSummary[] {
     title: raid.title,
     instance: raid.instance,
     startsAt: raid.startsAt.toISOString(),
-    groupSize: raid.groupSize,
+    raidSize: raid.raidSize,
     status: raid.status,
     presentByRole: counts.get(raid.id) ?? { tank: 0, healer: 0, dps: 0 },
     isManager,

@@ -1,6 +1,8 @@
 import {
   fromParisInput,
+  GROUP_SIZE,
   type Guild,
+  groupCount,
   INSTANCE_IDS,
   INSTANCES,
   type InstanceId,
@@ -23,7 +25,7 @@ function useRaidFields(guilds: Guild[], initial?: RaidInput) {
     title: initial?.title ?? defaultTitle(instance),
     instance,
     startsAt: initial ? toParisInput(initial.startsAt) : '',
-    groupSize: String(initial?.groupSize ?? INSTANCES[instance].groupSize),
+    raidSize: String(initial?.raidSize ?? INSTANCES[instance].raidSize),
     description: initial?.description ?? '',
     guildId: initial ? initial.guildId : (guilds[0]?.id ?? null),
   });
@@ -33,7 +35,7 @@ function useRaidFields(guilds: Guild[], initial?: RaidInput) {
     const titleUntouched = fields.title === defaultTitle(fields.instance);
     set({
       instance: next,
-      groupSize: String(INSTANCES[next].groupSize),
+      raidSize: String(INSTANCES[next].raidSize),
       ...(titleUntouched && { title: defaultTitle(next) }),
     });
   }
@@ -61,13 +63,15 @@ export function RaidForm({
 }) {
   const { fields, set, chooseInstance } = useRaidFields(guilds, initial);
 
+  const groups = groupCount(Number(fields.raidSize));
+
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit({
       ...fields,
       title: fields.title.trim(),
       description: fields.description.trim(),
-      groupSize: Number(fields.groupSize),
+      raidSize: Number(fields.raidSize),
       startsAt: fromParisInput(fields.startsAt),
     });
   }
@@ -109,17 +113,26 @@ export function RaidForm({
               onChange={(e) => set({ startsAt: e.target.value })}
             />
           </Field>
-          <Field label="Places par groupe">
-            <input
-              type="number"
-              className={inputClass}
-              required
-              min={LIMITS.groupSize.min}
-              max={LIMITS.groupSize.max}
-              value={fields.groupSize}
-              onChange={(e) => set({ groupSize: e.target.value })}
-            />
-          </Field>
+          <div className="space-y-1.5">
+            <Field label="Places du raid">
+              <input
+                type="number"
+                className={inputClass}
+                required
+                min={LIMITS.raidSize.min}
+                max={LIMITS.raidSize.max}
+                step={GROUP_SIZE}
+                value={fields.raidSize}
+                onChange={(e) => set({ raidSize: e.target.value })}
+              />
+            </Field>
+            <p className="text-sm text-muted">
+              Soit {groups} {groups > 1 ? 'groupes' : 'groupe'} de {GROUP_SIZE}.
+              {initial &&
+                groups < groupCount(initial.raidSize) &&
+                ' Les joueurs des derniers groupes seront à replacer.'}
+            </p>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Field label="Qui peut voir ce raid ?">

@@ -1,6 +1,15 @@
-import { type RaidDetail, ROLE_LABELS, ROLES } from '@frp/shared';
+import { type RaidDetail, ROLES } from '@frp/shared';
+import { RoleIcon } from './RoleIcon.tsx';
 
-/** « Tank 2 · Soin 3 · DPS 10 » */
+/** Nombre de joueurs de chaque rôle, derrière son icône. */
 export function RoleCounts({ counts }: { counts: RaidDetail['presentByRole'] }) {
-  return <>{ROLES.map((role) => `${ROLE_LABELS[role]} ${counts[role]}`).join(' · ')}</>;
+  return (
+    <span className="inline-flex gap-3 align-middle">
+      {ROLES.map((role) => (
+        <span key={role} className="inline-flex items-center gap-1">
+          <RoleIcon role={role} /> {counts[role]}
+        </span>
+      ))}
+    </span>
+  );
 }

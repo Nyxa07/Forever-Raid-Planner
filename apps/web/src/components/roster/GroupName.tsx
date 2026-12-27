@@ -12,10 +12,10 @@ export function GroupName({ name, onRename }: { name: string; onRename: (name: s
   }
 
   return (
-    <h2>
+    <h2 className="min-w-0 flex-1 basis-16">
       <input
         aria-label="Nom du groupe"
-        className={`${inputClass} font-semibold`}
+        className={`${inputClass} min-h-8! border-transparent! bg-transparent! px-1! font-semibold hover:border-line!`}
         maxLength={LIMITS.groupName}
         value={draft ?? name}
         onChange={(e) => setDraft(e.target.value)}

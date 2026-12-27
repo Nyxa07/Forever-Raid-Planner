@@ -15,6 +15,20 @@
       "when": 1798396092546,
       "tag": "0001_optimal_snowbird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798397514211,
+      "tag": "0002_abandoned_maverick",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798397994164,
+      "tag": "0003_un_groupe_par_tranche_de_cinq",
+      "breakpoints": true
     }
   ]
 }

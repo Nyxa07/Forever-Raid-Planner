@@ -6,8 +6,8 @@ import { ManagerActions } from '../components/raid/ManagerActions.tsx';
 import { Managers } from '../components/raid/Managers.tsx';
 import { MySignup } from '../components/raid/MySignup.tsx';
 import { PresentCount } from '../components/raid/PresentCount.tsx';
-import { PublishedGroups } from '../components/raid/PublishedGroups.tsx';
 import { RaidBadges } from '../components/raid/RaidBadges.tsx';
+import { RaidGroups } from '../components/raid/RaidGroups.tsx';
 import { SignupList } from '../components/raid/SignupList.tsx';
 import { LoadState } from '../components/ui.tsx';
 import { meQuery } from '../lib/api.ts';
@@ -27,7 +27,7 @@ export function RaidPage() {
       <RaidHeader raid={raid} />
       {raid.isManager && <ManagerActions raid={raid} />}
       <MySignup raid={raid} mine={mine} />
-      <PublishedGroups raid={raid} mine={mine} />
+      <RaidGroups raid={raid} mine={mine} />
       <SignupList raid={raid} mine={mine} />
       {raid.isManager && <Managers raid={raid} myUserId={myUserId} />}
     </div>

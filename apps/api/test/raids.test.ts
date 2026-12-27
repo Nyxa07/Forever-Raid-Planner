@@ -1,6 +1,6 @@
 import type { RaidSummary } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
-import { raidInput, setup, setupRaid } from './helpers.ts';
+import { fillGroups, raidInput, setup, setupRaid } from './helpers.ts';
 
 describe('raids', () => {
   it('crée un raid que toute personne connectée peut lire avec son lien', async () => {
@@ -14,7 +14,7 @@ describe('raids', () => {
       title: 'Hyjal',
       instance: 'hyjal-summit',
       startsAt: '2027-01-13T19:30:00.000Z',
-      groupSize: 20,
+      raidSize: 20,
       description: '',
       status: 'open',
       signupsOpen: true,
@@ -25,7 +25,7 @@ describe('raids', () => {
       myAttendance: null,
       signups: [],
       rosterPublished: false,
-      roster: { groups: [], bench: [], version: 0 },
+      roster: { groups: fillGroups(), bench: [], version: 0 },
     });
 
     const url = `/api/raids/${raid.id}`;
@@ -56,10 +56,10 @@ describe('raids', () => {
 
   it('laisse un gestionnaire modifier le raid, sans le déplacer dans le passé', async () => {
     const { clock, login, owner, url } = await setupRaid();
-    const patched = await owner.call('PATCH', url, { title: 'Reporté', groupSize: 25 });
+    const patched = await owner.call('PATCH', url, { title: 'Reporté', raidSize: 25 });
     expect(patched.json()).toMatchObject({
       title: 'Reporté',
-      groupSize: 25,
+      raidSize: 25,
       startsAt: '2027-01-13T19:30:00.000Z',
     });
     expect((await owner.call('PATCH', url, {})).statusCode).toBe(200);
@@ -98,7 +98,7 @@ describe('raids', () => {
         title: 'Hyjal du mercredi',
         instance: 'hyjal-summit',
         startsAt: '2027-01-13T19:30:00.000Z',
-        groupSize: 20,
+        raidSize: 20,
         status: 'open',
         presentByRole: { tank: 1, healer: 0, dps: 0 },
         isManager: false,
