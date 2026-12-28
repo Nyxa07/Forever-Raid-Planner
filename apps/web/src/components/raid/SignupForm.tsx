@@ -16,19 +16,16 @@ import { charactersQuery, suggestedSpec } from '../../lib/characters.ts';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';
-import { RoleIcon } from './RoleIcon.tsx';
+import { SpecIcon } from './SpecIcon.tsx';
 
 const specOptions = (classId: number) =>
   Object.fromEntries(
-    specsOf(classId).map((id) => {
-      const { role, name } = SPECS[id];
-      return [
-        id,
-        <Fragment key={id}>
-          <RoleIcon role={role} /> {name}
-        </Fragment>,
-      ];
-    }),
+    specsOf(classId).map((id) => [
+      id,
+      <Fragment key={id}>
+        <SpecIcon spec={id} /> {SPECS[id].name}
+      </Fragment>,
+    ]),
   ) as Record<SpecId, ReactNode>;
 
 interface Props {
