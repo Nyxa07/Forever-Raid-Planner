@@ -86,9 +86,16 @@ export const sheets = sqliteTable('sheets', {
 /** Ce que l'équipement d'un personnage ne dit pas de ses objets. Commun à tous les personnages. */
 export const items = sqliteTable('items', {
   id: integer('id').primaryKey(),
-  /** null quand Blizzard ne le publie pas, ce qui est courant pour les objets propres à Forever. */
+  /** null quand Blizzard ne le publie pas : voir alors `itemLevels`. */
   level: integer('level'),
   iconUrl: text('icon_url'),
+  readAt: timestamp('read_at').notNull(),
+});
+
+/** Niveaux de tous les objets, d'après WoWSims. */
+export const itemLevels = sqliteTable('item_levels', {
+  itemId: integer('item_id').primaryKey(),
+  level: integer('level').notNull(),
   readAt: timestamp('read_at').notNull(),
 });
 

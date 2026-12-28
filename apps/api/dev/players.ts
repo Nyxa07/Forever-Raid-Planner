@@ -334,8 +334,7 @@ export function itemOf(id: number): BlizzardItem {
   const roll = (-id - 1) % 100;
   if (roll === 99) return { level: 1, iconUrl: ICON };
   return {
-    // Comme en vrai, le niveau des objets propres à Forever est souvent inconnu.
-    level: roll % 4 === 0 ? null : 55 + roll,
+    level: 55 + roll,
     iconUrl: roll % 6 === 0 ? null : ICON,
   };
 }

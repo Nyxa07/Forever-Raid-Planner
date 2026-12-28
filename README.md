@@ -75,4 +75,7 @@ L'app garde aussi les personnages de toute la guilde de ses utilisateurs, avec l
 spécialisations et leurs métiers : seuls les membres de cette guilde les voient. Ils sont relus chaque
 jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utilisateur n'est de la guilde.
 
+Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
+[WoWSims](https://github.com/wowsims/forever), simulateur libre sous licence MIT, lu une fois par jour.
+
 Projet de fans, non affilié à Blizzard Entertainment.

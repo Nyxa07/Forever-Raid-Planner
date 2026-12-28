@@ -89,10 +89,11 @@ aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; po
 avant le niveau 10 et une première déconnexion du jeu : 404 `sheet_unavailable`. Une fiche de plus de
 15 minutes est vérifiée à l'ouverture, et n'est relue que si le joueur a rejoué. Blizzard en panne : la
 dernière fiche connue, que date `checkedAt`, ou 502 `blizzard_unavailable`. Une partie manquante garde
-sa dernière valeur et sera redemandée. Un objet déjà vu n'est plus demandé, sauf tous les 7 jours s'il
-lui manque son niveau ou son icône.
+sa dernière valeur et sera redemandée. Un objet déjà vu n'est plus demandé, sauf tous les 7 jours tant
+que son niveau ou son icône manque.
 
 **Équipement.** Moyenne des niveaux connus, hors chemise, tabard et munitions (`SHIRT`, `TABARD`,
 `AMMO`) ; `countedItems` compte les pièces hors ces trois emplacements, `epicItems` les épiques et
-légendaires parmi elles. Blizzard ne publie pas le niveau d'environ deux pièces épiques sur cinq : la
-moyenne ne suffit pas à comparer deux joueurs.
+légendaires parmi elles. Un niveau vient de Blizzard ou, pour les objets qu'il ne publie pas, de WoWSims,
+dont les données sont relues chaque jour ; en cas de panne, les derniers niveaux connus restent. Un objet
+qu'aucun des deux ne connaît manque à la moyenne : `knownItemLevels` est alors inférieur à `countedItems`.

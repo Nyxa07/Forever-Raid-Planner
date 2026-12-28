@@ -1,16 +1,27 @@
 import { and, eq, isNotNull, isNull, lt, notExists, notInArray, or } from 'drizzle-orm';
 import { RETENTION_DAYS } from './blizzard/retention.ts';
+import { refreshItemLevels } from './characters/gear.ts';
 import { refreshCharacter } from './characters/refresh.ts';
 import { characters, guilds, sessions, sheets, users } from './db/schema.ts';
 import { hasAppUser, type SyncDeps, syncGuilds } from './guilds/sync.ts';
+import type { ItemLevels } from './wowsims.ts';
 
 const DAY_MS = 86_400_000;
 /** Moins d'un jour : chaque passage quotidien relit tout, et suit ainsi les changements de guilde. */
 const REFRESH_AFTER_DAYS = 0.5;
 
-/** Rafraîchit les guildes et les personnages, puis efface toute donnée Blizzard trop ancienne. */
-export async function runMaintenance(deps: SyncDeps) {
-  const daysAgo = (days: number) => new Date(deps.now().getTime() - days * DAY_MS);
+interface MaintenanceDeps extends SyncDeps {
+  fetchItemLevels: () => Promise<ItemLevels>;
+}
+
+/**
+ * Rafraîchit les niveaux d'objets, les guildes et les personnages, puis efface toute donnée Blizzard
+ * trop ancienne.
+ */
+export async function runMaintenance(deps: MaintenanceDeps) {
+  const { db, fetchItemLevels, now, onError } = deps;
+  const daysAgo = (days: number) => new Date(now().getTime() - days * DAY_MS);
+  await refreshItemLevels(db, fetchItemLevels, daysAgo(REFRESH_AFTER_DAYS), now).catch(onError);
   await syncGuilds(deps, daysAgo(REFRESH_AFTER_DAYS));
   await refreshPlayers(deps, daysAgo(REFRESH_AFTER_DAYS));
   // Celles que les fiches viennent de faire découvrir.

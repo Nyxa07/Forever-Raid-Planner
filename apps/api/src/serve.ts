@@ -4,6 +4,7 @@ import type { Config } from './config.ts';
 import { backupDb, backupDirOf, purgeBackups } from './db/backup.ts';
 import type { Db } from './db/index.ts';
 import { runMaintenance } from './maintenance.ts';
+import { fetchItemLevels } from './wowsims.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -34,8 +35,8 @@ export async function serve(
     try {
       // D'abord : même si la suite échoue, ces données doivent disparaître à temps.
       purgeBackups(backupDir, new Date());
-      const onError = (err: unknown) => app.log.warn({ err }, 'guilde ou personnage non rafraîchi');
-      await runMaintenance({ db, blizzard, now: () => new Date(), onError });
+      const onError = (err: unknown) => app.log.warn({ err }, 'données non rafraîchies');
+      await runMaintenance({ db, blizzard, fetchItemLevels, now: () => new Date(), onError });
       // Après la purge, pour ne pas sauvegarder des données à effacer.
       backupDb(db.$client, backupDir, new Date());
     } catch (err) {

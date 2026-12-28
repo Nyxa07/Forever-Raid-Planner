@@ -87,7 +87,13 @@ describe('jeu de données fictif', () => {
     const later = new Date(clock.now.getTime() + 40 * 86_400_000);
     seed(db, later);
     const errors: unknown[] = [];
-    await runMaintenance({ db, blizzard, now: () => later, onError: (err) => errors.push(err) });
+    await runMaintenance({
+      db,
+      blizzard,
+      fetchItemLevels: async () => new Map(),
+      now: () => later,
+      onError: (err) => errors.push(err),
+    });
     // Le joueur dont la fiche simule une panne, et son personnage seul.
     expect(errors).toHaveLength(1);
     expect(db.select().from(raids).where(eq(raids.title, 'Renommé')).all()).toHaveLength(before);

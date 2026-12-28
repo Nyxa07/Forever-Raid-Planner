@@ -77,6 +77,7 @@ async function setupGuild() {
     runMaintenance({
       db: ctx.db,
       blizzard,
+      fetchItemLevels: async () => new Map(),
       now: () => ctx.clock.now,
       onError: (err) => errors.push(err),
     });

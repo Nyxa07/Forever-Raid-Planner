@@ -55,7 +55,6 @@ export const gearSchema = z.object({
   /** Pièces prises en compte dans la moyenne, et pièces qui devraient l'être. */
   knownItemLevels: z.number().int(),
   countedItems: z.number().int(),
-  /** Le niveau des pièces épiques manque souvent : leur nombre complète la moyenne. */
   epicItems: z.number().int(),
 });
 export type Gear = z.infer<typeof gearSchema>;

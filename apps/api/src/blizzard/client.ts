@@ -339,7 +339,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   /** Renvoie null sur 404, lève BlizzardError sur tout autre échec. */
   async function ask(
     path: string,
-    kind: 'profile-forever' | 'static-forever' | 'static-classic1x',
+    kind: 'profile-forever' | 'static-forever',
     userToken?: string,
   ): Promise<Response | null> {
     const url = `${api}${path}?namespace=${kind}-${region}&locale=fr_FR`;
@@ -478,21 +478,14 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
       };
     },
 
-    /**
-     * Forever ne décrit qu'une partie de ses objets. Classic Era partage les identifiants et niveaux
-     * des objets d'origine et sert de repli ; les objets propres à Forever restent inconnus.
-     */
+    /** Forever ne décrit qu'une partie de ses objets. */
     async item(id) {
-      const levelIn = async (kind: 'static-forever' | 'static-classic1x') => {
-        const body = await get(`/data/wow/item/${id}`, kind);
-        return read('objet', itemLevel, body)?.level ?? null;
-      };
-      const [media, level] = await Promise.all([
+      const [body, media] = await Promise.all([
+        get(`/data/wow/item/${id}`, 'static-forever'),
         get(`/data/wow/media/item/${id}`, 'static-forever'),
-        levelIn('static-forever').then((known) => known ?? levelIn('static-classic1x')),
       ]);
       const icon = read('icône', itemMedia, media)?.assets.find((a) => a.key === 'icon');
-      return { level, iconUrl: icon?.value ?? null };
+      return { level: read('objet', itemLevel, body)?.level ?? null, iconUrl: icon?.value ?? null };
     },
   };
 }

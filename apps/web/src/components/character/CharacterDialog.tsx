@@ -59,7 +59,7 @@ function Sheet({ sheet }: { sheet: CharacterSheet }) {
       )}
       <Part title="Équipement">
         <li className="text-sm text-muted">
-          {averageLabel(equipment)}, {piecesLabel(equipment)}
+          {[averageLabel(equipment), piecesLabel(equipment)].filter(Boolean).join(', ')}
         </li>
         {equipment.items.map((item) => (
           <ItemRow key={item.slot} item={item} />

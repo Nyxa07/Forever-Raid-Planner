@@ -10,7 +10,7 @@ import { characters, guilds } from '../db/schema.ts';
 const MAX_FAILURES = 5;
 
 export interface SyncDeps extends RefreshDeps {
-  /** Prévenu de chaque échec : un personnage ou une guilde illisible n'arrête pas les autres. */
+  /** Prévenu de chaque échec, qui n'arrête pas les autres lectures. */
   onError: (err: unknown) => void;
 }
 

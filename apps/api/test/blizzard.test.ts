@@ -18,8 +18,7 @@ function clientFor(routes: Record<string, unknown>) {
       if (url.pathname === '/token')
         return Response.json({ access_token: 'app', expires_in: 86_399 });
       const path = decodeURIComponent(url.pathname);
-      const classic = url.searchParams.get('namespace')?.includes('classic1x');
-      const route = routes[classic ? `classic:${path}` : path];
+      const route = routes[path];
       const body = typeof route === 'function' ? route() : route;
       if (typeof body === 'number') return new Response('échec', { status: body });
       return body ? Response.json(body) : new Response('{}', { status: 404 });
@@ -235,16 +234,13 @@ describe('client Blizzard', () => {
     expect(await client.guildMembers('inconnue')).toBeNull();
   });
 
-  it("complète le niveau d'un objet par Forever, puis Classic Era, puis renonce", async () => {
+  it("lit le niveau et l'icône d'un objet, s'ils sont publiés", async () => {
     const { client } = clientFor({
       '/data/wow/item/2': { level: 71 },
-      'classic:/data/wow/item/2': { level: 1 },
-      'classic:/data/wow/item/3': { level: 60 },
       '/data/wow/item/5': 500,
       '/data/wow/media/item/2': { assets: [{ key: 'icon', value: 'https://render.test/2.jpg' }] },
     });
     expect(await client.item(2)).toEqual({ level: 71, iconUrl: 'https://render.test/2.jpg' });
-    expect(await client.item(3)).toEqual({ level: 60, iconUrl: null });
     expect(await client.item(4)).toEqual({ level: null, iconUrl: null });
     await expect(client.item(5)).rejects.toThrow('500');
   });
