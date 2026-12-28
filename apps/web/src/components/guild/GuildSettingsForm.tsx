@@ -20,7 +20,7 @@ export function GuildSettingsForm({ guild, onClose }: { guild: GuildDetail; onCl
   return (
     <Card className="mb-4">
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Qui peut créer un raid de guilde ?">
             <select
               className={inputClass}
@@ -40,7 +40,7 @@ export function GuildSettingsForm({ guild, onClose }: { guild: GuildDetail; onCl
               <option value="">Toute la guilde</option>
             </select>
           </Field>
-          <Field label="Qui peut changer ces réglages et reprendre un raid ?">
+          <Field label="Qui peut changer ces réglages et devenir propriétaire d'un raid existant ?">
             <select
               className={inputClass}
               value={settings.settingsRank}

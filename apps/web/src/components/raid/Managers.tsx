@@ -54,9 +54,9 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
         <div className="flex flex-wrap gap-3">
           <ConfirmButton
             variant="secondary"
-            label="Reprendre ce raid"
-            question={`Reprendre ce raid ? Tu en deviendras propriétaire. ${owner} en restera gestionnaire, mais tu pourras l'en retirer.`}
-            confirmLabel="Oui, reprendre le raid"
+            label="Devenir propriétaire du raid"
+            question={`Devenir propriétaire de ce raid ? Tu pourras le gérer et choisir ses gestionnaires. ${owner} en restera gestionnaire, mais tu pourras l'en retirer.`}
+            confirmLabel="Oui, devenir propriétaire"
             disabled={pending}
             onConfirm={() => run(takeOver.mutate)}
           />

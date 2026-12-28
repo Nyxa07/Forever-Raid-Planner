@@ -236,7 +236,9 @@ export function takeOverRaid(db: Db, raidId: string, userId: number) {
     const access = findRaid(tx, raidId, userId);
     if (access.isOwner) return;
     if (!canTakeOver(tx, access, userId)) {
-      throw forbidden('Seuls ceux qui configurent la guilde du raid peuvent le reprendre');
+      throw forbidden(
+        'Seuls ceux qui configurent la guilde du raid peuvent en devenir propriétaires',
+      );
     }
     const mine = and(eq(raidManagers.raidId, raidId), eq(raidManagers.userId, userId));
     tx.delete(raidManagers).where(mine).run();
