@@ -3,7 +3,7 @@
 Petite app web pour organiser des raids sur World of Warcraft Forever : on crée un raid, on partage
 le lien ou on le réserve à sa guilde, les joueurs s'inscrivent avec un personnage de leur compte
 Battle.net, puis le gestionnaire répartit les inscrits en groupes, à la main ou à partir d'une
-proposition.
+proposition. Chaque guilde choisit les rangs qui peuvent y créer des raids.
 
 ## Démarrer
 
@@ -71,8 +71,8 @@ L'API de WoW Forever n'est pas documentée par Blizzard et peut changer. Le toke
 joueur n'est jamais conservé. Ses personnages et son BattleTag sont rafraîchis, ou effacés avant
 30 jours, comme l'exigent les conditions d'utilisation de l'API.
 
-L'app garde aussi les personnages de toute la guilde de ses utilisateurs, avec leur équipement, leurs
-spécialisations et leurs métiers : seuls les membres de cette guilde les voient. Ils sont relus chaque
+L'app garde aussi les personnages de toute la guilde de ses utilisateurs, avec leur rang, leur équipement,
+leurs spécialisations et leurs métiers : seuls les membres de cette guilde les voient. Ils sont relus chaque
 jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utilisateur n'est de la guilde.
 
 Blizzard ne publie pas le niveau de tous les objets : les autres viennent de

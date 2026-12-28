@@ -21,7 +21,7 @@ async function setupGuildRaid() {
     2: [character(2), character(20, member)],
     3: [character(3, { guild: RIVAUX })],
   };
-  const blizzard = fakeBlizzard(accounts);
+  const blizzard = fakeBlizzard(accounts, { 1: 0, 20: 5, 3: 0 });
   const ctx = await setup(blizzard);
   const [owner, guildmate, outsider] = [
     await ctx.login('1'),

@@ -8,11 +8,12 @@ import {
   SPECS,
 } from '@frp/shared';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
-import { guildIdsOf } from '../characters/store.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, groupMembers, groups, raidManagers, raids, signups } from '../db/schema.ts';
-import { badRequest, conflict } from '../errors.ts';
+import { badRequest, conflict, forbidden } from '../errors.ts';
+import { guildRightsOf } from '../guilds/rights.ts';
 import {
+  canTakeOver,
   findManagedRaid,
   findOwnedRaid,
   findRaid,
@@ -25,10 +26,18 @@ function requireFuture(startsAt: Date, now: Date) {
   if (hasStarted(startsAt, now)) throw badRequest('past_date', 'La date du raid est déjà passée');
 }
 
-/** On ne réserve un raid qu'à une guilde dont on fait partie. */
-function requireOwnGuild(db: DbOrTx, userId: number, guildId: number | null) {
-  if (guildId !== null && !guildIdsOf(db, userId).has(guildId)) {
+/**
+ * On ne réserve un raid qu'à une guilde dont on fait partie, et où son rang le permet. Vérifié à ce
+ * moment seulement : perdre ce droit ensuite ne change rien aux raids déjà créés.
+ */
+function requireRaidRight(db: DbOrTx, userId: number, guildId: number | null) {
+  if (guildId === null) return;
+  const rights = guildRightsOf(db, userId).get(guildId);
+  if (!rights) {
     throw badRequest('unknown_guild', "Aucun de tes personnages n'est dans cette guilde");
+  }
+  if (!rights.canCreateRaids) {
+    throw forbidden('Ton rang ne te permet pas de créer un raid pour cette guilde');
   }
 }
 
@@ -57,7 +66,7 @@ function fitGroups(tx: DbOrTx, raidId: string, raidSize: number) {
 export function createRaid(db: Db, ownerId: number, input: RaidInput, now: Date): string {
   const startsAt = new Date(input.startsAt);
   requireFuture(startsAt, now);
-  requireOwnGuild(db, ownerId, input.guildId);
+  requireRaidRight(db, ownerId, input.guildId);
   const id = randomBytes(16).toString('base64url');
   db.transaction((tx) => {
     tx.insert(raids)
@@ -76,7 +85,11 @@ export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPa
     if (startsAt.getTime() !== raid.startsAt.getTime()) requireFuture(startsAt, now);
     // De même pour la guilde, dont ce gestionnaire ne fait pas forcément partie.
     if (patch.guildId !== undefined && patch.guildId !== raid.guildId) {
-      requireOwnGuild(tx, userId, patch.guildId);
+      // Un gestionnaire l'amènerait sinon dans une guilde qu'il configure, pour se l'approprier.
+      if (raid.ownerId !== userId) {
+        throw forbidden('Seul le propriétaire du raid peut changer qui peut le voir');
+      }
+      requireRaidRight(tx, userId, patch.guildId);
     }
     tx.update(raids)
       .set({ ...patch, startsAt })
@@ -214,6 +227,21 @@ export function addManager(db: Db, raidId: string, userId: number, managerId: nu
       .get();
     if (!signup) throw badRequest('not_signed_up', "Ce joueur n'est pas inscrit au raid");
     tx.insert(raidManagers).values({ raidId, userId: managerId }).onConflictDoNothing().run();
+  });
+}
+
+/** Donne le raid à l'utilisateur. L'ancien propriétaire en reste gestionnaire, et peut être retiré. */
+export function takeOverRaid(db: Db, raidId: string, userId: number) {
+  db.transaction((tx) => {
+    const access = findRaid(tx, raidId, userId);
+    if (access.isOwner) return;
+    if (!canTakeOver(tx, access, userId)) {
+      throw forbidden('Seuls ceux qui configurent la guilde du raid peuvent le reprendre');
+    }
+    const mine = and(eq(raidManagers.raidId, raidId), eq(raidManagers.userId, userId));
+    tx.delete(raidManagers).where(mine).run();
+    tx.insert(raidManagers).values({ raidId, userId: access.raid.ownerId }).run();
+    tx.update(raids).set({ ownerId: userId }).where(eq(raids.id, raidId)).run();
   });
 }
 

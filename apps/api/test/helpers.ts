@@ -1,6 +1,11 @@
 import type { ItemDetails, RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
 import { buildApp } from '../src/app.ts';
-import type { BlizzardCharacter, BlizzardClient, BlizzardSheet } from '../src/blizzard/client.ts';
+import type {
+  BlizzardCharacter,
+  BlizzardClient,
+  BlizzardSheet,
+  GuildMember,
+} from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
 
 export const WEB = 'http://localhost:8100';
@@ -23,6 +28,12 @@ export function character(id: number, over: Partial<BlizzardCharacter> = {}): Bl
 
 export const VEILLEURS = { id: 5, name: 'Veilleurs', slug: 'veilleurs' };
 export const RIVAUX = { id: 6, name: 'Rivaux', slug: 'rivaux' };
+
+/** Un personnage tel que le décrit la liste de sa guilde. */
+export function toGuildMember(member: BlizzardCharacter, rank: number | null): GuildMember {
+  const { guild: _, lastPlayedAt: __, raceName: ___, rulesetName: ____, ...listed } = member;
+  return { ...listed, rank };
+}
 
 /** Ce que devient une pièce dont Blizzard ne dit rien. */
 export const NO_DETAILS: ItemDetails = {
@@ -57,8 +68,14 @@ export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): Bliz
   ...over,
 });
 
-/** Battle.net simulé : le code OAuth « 7 » connecte le compte 7, avec les personnages donnés. */
-export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {}) {
+/**
+ * Battle.net simulé : le code OAuth « 7 » connecte le compte 7, avec les personnages donnés. Leurs
+ * guildes ne listent que ceux dont `ranks` donne le rang ; sans lui, elles sont illisibles.
+ */
+export function fakeBlizzard(
+  accounts: Record<string, BlizzardCharacter[]> = {},
+  ranks?: Record<number, number>,
+) {
   const client: BlizzardClient = {
     authorizeUrl: (state) => `https://bnet.test/authorize?state=${state}`,
     exchangeCode: async (code) => `token-${code}`,
@@ -72,7 +89,17 @@ export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {})
     },
     character: async () => null,
     sheet: async () => null,
-    guildMembers: async () => null,
+    guildMembers: async (slug) =>
+      ranks
+        ? {
+            members: Object.values(accounts)
+              .flat()
+              .filter(({ id, guild }) => guild?.slug === slug && id in ranks)
+              .map((member) => toGuildMember(member, ranks[member.id] ?? null)),
+            complete: false,
+            asOf: new Date(0),
+          }
+        : null,
     item: async () => ({ level: null, iconUrl: null }),
   };
   return client;

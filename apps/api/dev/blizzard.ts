@@ -1,6 +1,16 @@
 import { MIN_SHEET_LEVEL } from '@frp/shared';
 import type { BlizzardClient } from '../src/blizzard/client.ts';
-import { FICTIONAL, GUILD_GUESTS, itemOf, PLAYERS, RECRUIT, sheetOf } from './players.ts';
+import {
+  FICTIONAL,
+  fictionalMembers,
+  GUILD,
+  GUILD_GUESTS,
+  itemOf,
+  OTHER_GUILD,
+  PLAYERS,
+  RECRUIT,
+  sheetOf,
+} from './players.ts';
 
 const isFictional = (value: string) => value.startsWith(FICTIONAL);
 
@@ -59,11 +69,10 @@ export function withFictionalPlayers(real: BlizzardClient, loginPage: string): B
 
     async guildMembers(slug) {
       if (!isFictional(slug)) return real.guildMembers(slug);
-      const members = [...known.values()]
-        .map(({ character }) => character)
-        .filter(({ guild }) => guild?.slug === slug)
-        .map(({ guild: _, raceName: __, rulesetName: ___, ...member }) => member);
-      return { members, complete: members.length > 0, asOf: LAST_PLAYED_AT };
+      const guild = [GUILD, OTHER_GUILD].find((known) => known.slug === slug);
+      return guild
+        ? { members: fictionalMembers(guild.id), complete: true, asOf: LAST_PLAYED_AT }
+        : null;
     },
 
     item: async (id) => (id < 0 ? itemOf(id) : real.item(id)),

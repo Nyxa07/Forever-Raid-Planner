@@ -101,6 +101,8 @@ export const raidDetailSchema = raidSummarySchema.extend({
   /** null si le raid est ouvert, ou si plus aucun personnage connu n'est dans cette guilde. */
   guildName: z.string().nullable(),
   isOwner: z.boolean(),
+  /** Vrai si l'utilisateur peut en devenir propriétaire, parce qu'il configure la guilde du raid. */
+  canTakeOver: z.boolean(),
   managers: z.array(z.object({ userId: z.number().int(), name: z.string(), isOwner: z.boolean() })),
   signups: z.array(signupSchema),
   rosterPublished: z.boolean(),

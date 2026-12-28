@@ -22,6 +22,13 @@
       "when": 1798472168415,
       "tag": "0002_statistiques_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798475663956,
+      "tag": "0003_droits_guilde",
+      "breakpoints": true
     }
   ]
 }

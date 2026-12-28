@@ -4,6 +4,7 @@ import type {
   BlizzardGuild,
   BlizzardItem,
   BlizzardSheet,
+  GuildMember,
   WornItem,
 } from '../src/blizzard/client.ts';
 
@@ -37,6 +38,8 @@ interface Traits {
   /** Classe d'un second personnage. */
   alt?: ClassName;
   guild: BlizzardGuild | null;
+  /** Rang de son personnage principal ; le second est simple membre. */
+  rank: number;
   /** Ce que ce joueur permet d'essayer : il figure alors en tête de la page de connexion. */
   hint?: string;
   /** Fiche illisible : partage désactivé par le joueur, ou Blizzard en panne. */
@@ -54,14 +57,18 @@ type PlayerRow = [
 ];
 
 const ROWS: PlayerRow[] = [
-  // Les deux premiers sont les officiers de la guilde : ils créent les raids.
+  // Les deux premiers sont le GM et un officier de la guilde : ils créent les raids.
   [
     'Brisefer',
     'Aldric',
     'Brisefer',
     'guerrier',
     'warrior-protection',
-    { alt: 'prêtre', hint: 'officier : un raid à composer, un brouillon, un raid passé' },
+    {
+      alt: 'prêtre',
+      rank: 0,
+      hint: 'GM : un raid à composer, un brouillon, un raid passé',
+    },
   ],
   [
     'Morwen',
@@ -69,7 +76,7 @@ const ROWS: PlayerRow[] = [
     'Valdor',
     'paladin',
     'paladin-protection',
-    { hint: 'autre officier : un raid publié, un complet, un annulé' },
+    { rank: 1, hint: 'officier : un raid publié, un complet, un annulé' },
   ],
   ['Griffes', 'Oursonne', 'Clairbois', 'druide', 'druid-feral-tank', { alt: 'voleur' }],
   ['Muraille', 'Hadrien', 'Grandmur', 'guerrier', 'warrior-protection'],
@@ -153,7 +160,7 @@ const ROWS: PlayerRow[] = [
     'Premierpas',
     'guerrier',
     null,
-    { alt: 'mage', hint: "membre qui n'a encore répondu à aucun raid" },
+    { alt: 'mage', rank: 4, hint: "recrue qui n'a encore répondu à aucun raid" },
   ],
   // Le premier de cette guilde crée son raid, invisible des autres joueurs.
   [
@@ -162,7 +169,7 @@ const ROWS: PlayerRow[] = [
     'Cendrelune',
     'guerrier',
     'warrior-protection',
-    { guild: OTHER_GUILD, hint: "officier d'une autre guilde" },
+    { guild: OTHER_GUILD, rank: 0, hint: "GM d'une autre guilde" },
   ],
   ['Baume', 'Orphée', 'Miel', 'prêtre', 'priest-discipline', { guild: OTHER_GUILD }],
   ['Glaçon', 'Boréal', 'Engelure', 'mage', 'mage-frost', { guild: OTHER_GUILD }],
@@ -199,11 +206,15 @@ function character(
   };
 }
 
+/** Rang de simple membre, sous les officiers et les vétérans. */
+const MEMBER_RANK = 3;
+
 export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits], i) => {
   const { alt, guild, ...rest }: Traits = {
     attendance: 'present',
     comment: '',
     guild: GUILD,
+    rank: MEMBER_RANK,
     sheet: 'shown',
     ...traits,
   };
@@ -226,7 +237,7 @@ export type Player = (typeof PLAYERS)[number];
 /**
  * Ajouté aux personnages d'un vrai compte, pour qu'il voie les raids de la guilde fictive. De bas
  * niveau : l'app propose d'abord le plus haut. Unique : avec deux vrais comptes sur la même base, il
- * suit le dernier connecté.
+ * suit le dernier connecté. Officier, pour essayer les réglages de la guilde.
  */
 export const RECRUIT = character(-9999, 'Recrue', 'Fictive', 'paladin', 10, GUILD);
 
@@ -246,6 +257,21 @@ const GUESTS: [name: string, surname: string, className: ClassName, level: numbe
 export const GUILD_GUESTS = GUESTS.map(([name, surname, className, level], i) =>
   character(-2001 - i, name, surname, className, level, GUILD),
 );
+
+const RANKS = new Map([
+  [RECRUIT.id, 1],
+  ...PLAYERS.map(({ main, rank }) => [main.id, rank] as const),
+]);
+
+/** Membres d'une guilde fictive, tels que Blizzard les listerait. */
+export function fictionalMembers(guildId: number): GuildMember[] {
+  return [...PLAYERS.flatMap(({ characters }) => characters), RECRUIT, ...GUILD_GUESTS]
+    .filter(({ guild }) => guild?.id === guildId)
+    .map(({ guild: _, raceName: __, rulesetName: ___, ...member }) => ({
+      ...member,
+      rank: RANKS.get(member.id) ?? MEMBER_RANK,
+    }));
+}
 
 const ICON =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"%3E%3Crect width="8" height="8" fill="%23554433"/%3E%3Cpath d="M4 1 7 4 4 7 1 4z" fill="%23c9a227"/%3E%3C/svg%3E';

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
 import { importCharacters } from '../characters/store.ts';
 import { AppError } from '../errors.ts';
-import { syncGuilds } from '../guilds/sync.ts';
+import { refreshRanks, syncGuilds } from '../guilds/sync.ts';
 import {
   createSession,
   deleteSession,
@@ -118,9 +118,12 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
       const target = new URL(pending.returnTo, config.webUrl);
       try {
         importCharacters(db, user.id, await blizzard.accountCharacters(token), now());
-        // Sans attendre : lire toute une guilde prend une minute ou deux.
         const onError = (err: unknown) => req.log.warn({ err }, 'guilde non lue');
-        syncGuilds({ db, blizzard, now, onError }).catch(onError);
+        const sync = { db, blizzard, now, onError };
+        // Une requête par guilde : la page suivante connaît déjà ses droits.
+        await refreshRanks(sync, user.id);
+        // Sans attendre : lire toute une guilde prend une minute ou deux.
+        syncGuilds(sync).catch(onError);
       } catch (err) {
         // La connexion reste valable : les personnages déjà connus sont conservés.
         req.log.warn({ err }, 'import des personnages impossible');

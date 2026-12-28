@@ -318,12 +318,17 @@ describe('client Blizzard', () => {
       character: { ...listed, id, slug: `m${id}`, playable_class: { id: 11 } },
     });
     const { client } = clientFor({
-      '/data/wow/guild/veilleurs/roster': { members: [entry(1), entry(2)] },
+      '/data/wow/guild/veilleurs/roster': {
+        members: [entry(1), { ...entry(2), rank: undefined }],
+      },
       '/data/wow/guild/abimee/roster': { members: [entry(1), { character: {} }] },
     });
     const members = await client.guildMembers('veilleurs');
     expect(members).toMatchObject({
-      members: [{ id: 1, slug: 'm1', level: 60, className: 'Druide' }, { id: 2 }],
+      members: [
+        { id: 1, slug: 'm1', level: 60, className: 'Druide', rank: 5 },
+        { id: 2, rank: null },
+      ],
       complete: true,
       asOf: expect.any(Date),
     });

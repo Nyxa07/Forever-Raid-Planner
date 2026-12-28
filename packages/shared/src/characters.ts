@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LIMITS } from './limits.ts';
 
 export const meSchema = z.object({
   id: z.number().int(),
@@ -29,8 +30,13 @@ export const characterSchema = z.object({
 });
 export type Character = z.infer<typeof characterSchema>;
 
-/** Un personnage de l'utilisateur, avec de quoi préremplir son inscription. */
+/** Une guilde de l'utilisateur, et ce que son meilleur rang lui permet d'y faire. */
+export const ownGuildSchema = guildSchema.extend({ canCreateRaids: z.boolean() });
+export type OwnGuild = z.infer<typeof ownGuildSchema>;
+
+/** Un personnage de l'utilisateur, avec de quoi préremplir son inscription et créer un raid. */
 export const ownCharacterSchema = characterSchema.extend({
+  guild: ownGuildSchema.nullable(),
   /** Arbre principal de sa spécialisation à sa dernière déconnexion ; null si l'app l'ignore. */
   mainTreeId: z.number().int().nullable(),
 });
@@ -132,7 +138,21 @@ export const characterSheetSchema = z.object({
 });
 export type CharacterSheet = z.infer<typeof characterSheetSchema>;
 
+/** 0 est le GM, 1 le rang juste en dessous. Blizzard ne donne pas leur nom. */
+const guildRankSchema = z.number().int().min(0).max(LIMITS.guildRank);
+
+/** Qui a quel droit dans une guilde : tous ceux du GM jusqu'au rang donné, compris. */
+export const guildSettingsSchema = z.object({
+  /** Créer un raid réservé à la guilde ; null l'autorise à tous ses membres. */
+  raidRank: guildRankSchema.nullable(),
+  /** Changer ces réglages, et reprendre un raid de la guilde. */
+  settingsRank: guildRankSchema,
+});
+export type GuildSettings = z.infer<typeof guildSettingsSchema>;
+
 export const guildMemberSchema = characterSchema.omit({ guild: true }).extend({
+  /** null tant que Blizzard ne l'a pas donné. */
+  rank: z.number().int().nullable(),
   /** Vrai si son joueur s'est déjà connecté à l'app. */
   usesApp: z.boolean(),
   /** null tant que sa fiche n'a pas été lue, ou s'il n'en a pas. */
@@ -150,6 +170,11 @@ export type GuildMember = z.infer<typeof guildMemberSchema>;
 
 export const guildDetailSchema = guildSchema.extend({
   members: z.array(guildMemberSchema),
+  settings: guildSettingsSchema,
+  /** Meilleur rang de l'utilisateur ; null s'il est inconnu. */
+  myRank: z.number().int().nullable(),
+  /** Vrai si ce rang lui permet de changer les réglages. */
+  canConfigure: z.boolean(),
   /** Vrai pendant que l'app lit les membres et leurs fiches chez Blizzard. */
   syncing: z.boolean(),
 });

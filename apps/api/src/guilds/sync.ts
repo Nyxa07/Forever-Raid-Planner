@@ -1,10 +1,11 @@
 import { MIN_SHEET_LEVEL } from '@frp/shared';
-import { and, eq, exists, isNotNull, isNull, lt, or } from 'drizzle-orm';
-import { BlizzardError } from '../blizzard/client.ts';
+import { and, eq, exists, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { BlizzardError, type GuildMemberList } from '../blizzard/client.ts';
 import { type RefreshDeps, refreshCharacter } from '../characters/refresh.ts';
 import { type GuildRow, importMembers } from '../characters/store.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, guilds } from '../db/schema.ts';
+import { guildRightsOf } from './rights.ts';
 
 /** Autant d'échecs de suite : Blizzard est en panne, inutile d'insister. */
 const MAX_FAILURES = 5;
@@ -60,10 +61,30 @@ export async function syncGuilds(deps: SyncDeps, readBefore?: Date): Promise<voi
   }
 }
 
-async function syncGuild(deps: SyncDeps, { id, slug }: GuildRow) {
+/**
+ * Relit la liste des membres des guildes d'un utilisateur, sans leurs fiches : elle seule donne son
+ * rang, dont dépendent ses droits.
+ */
+export async function refreshRanks(deps: SyncDeps, userId: number): Promise<void> {
+  const mine = deps.db
+    .select()
+    .from(guilds)
+    .where(
+      and(inArray(guilds.id, [...guildRightsOf(deps.db, userId).keys()]), isNotNull(guilds.slug)),
+    )
+    .all();
+  await Promise.all(mine.map((guild) => readMembers(deps, guild).catch(deps.onError)));
+}
+
+async function readMembers(deps: SyncDeps, { id, slug }: GuildRow): Promise<GuildMemberList> {
   const list = await deps.blizzard.guildMembers(slug ?? '');
   if (!list) throw new BlizzardError('Guilde introuvable', 404);
   importMembers(deps.db, id, list, deps.now());
+  return list;
+}
+
+async function syncGuild(deps: SyncDeps, guild: GuildRow) {
+  const list = await readMembers(deps, guild);
   const withSheet = list.members.filter(({ level }) => level >= MIN_SHEET_LEVEL);
   let failures = 0;
   for (const member of withSheet) {

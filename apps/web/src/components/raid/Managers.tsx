@@ -1,6 +1,7 @@
 import type { RaidDetail } from '@frp/shared';
 import { type FormEvent, useState } from 'react';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
+import { ConfirmButton } from '../ConfirmButton.tsx';
 import { Field, inputClass } from '../form.tsx';
 import { Button, Card, Notice } from '../ui.tsx';
 import { characterName } from './SignupLabel.tsx';
@@ -8,14 +9,16 @@ import { characterName } from './SignupLabel.tsx';
 export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: number }) {
   const add = useRaidMutation((userId: number) => raidApi.addManager(raid.id, userId));
   const remove = useRaidMutation((userId: number) => raidApi.removeManager(raid.id, userId));
-  const pending = add.isPending || remove.isPending;
-  const error = add.error ?? remove.error;
+  const takeOver = useRaidMutation(() => raidApi.takeOver(raid.id));
+  const actions = [add, remove, takeOver];
+  const pending = actions.some((action) => action.isPending);
+  const error = actions.find((action) => action.error)?.error;
+  const owner = raid.managers.find((manager) => manager.isOwner)?.name;
 
-  function change(action: Pick<typeof add | typeof remove, 'mutate'>, userId: number) {
+  function run(action: () => void) {
     // Oublier l'erreur de l'action précédente, quelle qu'elle soit.
-    add.reset();
-    remove.reset();
-    action.mutate(userId);
+    for (const { reset } of actions) reset();
+    action();
   }
 
   return (
@@ -29,7 +32,11 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
               {isOwner && <span className="text-sm text-muted"> · propriétaire</span>}
             </span>
             {!isOwner && (raid.isOwner || userId === myUserId) && (
-              <Button variant="secondary" disabled={pending} onClick={() => change(remove, userId)}>
+              <Button
+                variant="secondary"
+                disabled={pending}
+                onClick={() => run(() => remove.mutate(userId))}
+              >
                 {userId === myUserId ? 'Ne plus gérer ce raid' : `Retirer ${name}`}
               </Button>
             )}
@@ -37,7 +44,23 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
         ))}
       </ul>
       {raid.isOwner && (
-        <AddManager raid={raid} pending={pending} onAdd={(userId) => change(add, userId)} />
+        <AddManager
+          raid={raid}
+          pending={pending}
+          onAdd={(userId) => run(() => add.mutate(userId))}
+        />
+      )}
+      {raid.canTakeOver && (
+        <div className="flex flex-wrap gap-3">
+          <ConfirmButton
+            variant="secondary"
+            label="Reprendre ce raid"
+            question={`Reprendre ce raid ? Tu en deviendras propriétaire. ${owner} en restera gestionnaire, mais tu pourras l'en retirer.`}
+            confirmLabel="Oui, reprendre le raid"
+            disabled={pending}
+            onConfirm={() => run(takeOver.mutate)}
+          />
+        </div>
       )}
       {error && <Notice tone="error">{error.message}</Notice>}
     </Card>

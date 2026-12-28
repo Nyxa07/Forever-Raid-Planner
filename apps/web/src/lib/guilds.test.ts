@@ -1,14 +1,49 @@
-import type { Character, Guild, GuildMember } from '@frp/shared';
-import { expect, it } from 'vitest';
-import { guildsOf, searchMembers } from './guilds.ts';
+import type { GuildMember, OwnCharacter, OwnGuild } from '@frp/shared';
+import { describe, expect, it } from 'vitest';
+import { raidGuildsOf, rankChoices, ranksOf, searchMembers } from './guilds.ts';
 
-it('liste chaque guilde une fois, celle du premier personnage en tête', () => {
-  const [a, b]: [Guild, Guild] = [
-    { id: 9, name: 'Veilleurs' },
-    { id: 2, name: 'Rivaux' },
-  ];
-  const characters = [null, a, b, a].map((guild) => ({ guild }) as Character);
-  expect(guildsOf(characters)).toEqual([a, b]);
+describe('guildes proposées pour un raid', () => {
+  const guild = (id: number, canCreateRaids = true): OwnGuild => ({
+    id,
+    name: `Guilde ${id}`,
+    canCreateRaids,
+  });
+  const [a, b, refused] = [guild(9), guild(2), guild(4, false)];
+  const characters = [null, refused, a, b, a].map((guild) => ({ guild }) as OwnCharacter);
+
+  it('liste une fois chacune, celle du premier personnage en tête, sans celles que son rang refuse', () => {
+    expect(raidGuildsOf(characters)).toEqual({ offered: [a, b], refused: [refused] });
+  });
+
+  it("garde celle du raid modifié, même refusée ou d'ailleurs", () => {
+    expect(raidGuildsOf(characters, refused)).toEqual({ offered: [refused, a, b], refused: [] });
+    const elsewhere = { id: 7, name: 'Ailleurs' };
+    expect(raidGuildsOf(characters, elsewhere)).toEqual({
+      offered: [elsewhere, a, b],
+      refused: [refused],
+    });
+  });
+});
+
+describe('rangs', () => {
+  const members = [5, 0, null, 1, 5].map((rank, id) => ({ id, rank }) as GuildMember);
+  const ranks = (...args: Parameters<typeof rankChoices>) =>
+    rankChoices(...args).map(({ rank }) => rank);
+
+  it('regroupe les membres par rang, du GM au dernier, sans les rangs inconnus', () => {
+    expect(ranksOf(members).map(({ rank, holders }) => [rank, holders.map((m) => m.id)])).toEqual([
+      [0, [1]],
+      [1, [3]],
+      [5, [0, 4]],
+    ]);
+  });
+
+  it("propose les rangs portés et celui déjà choisi, sans permettre de s'exclure", () => {
+    expect(ranks(members, 1)).toEqual([0, 1, 5]);
+    expect(ranks(members, 3)).toEqual([0, 1, 3, 5]);
+    expect(ranks(members, null)).toEqual([0, 1, 5]);
+    expect(ranks(members, 1, 1)).toEqual([1, 5]);
+  });
 });
 
 it('cherche dans le nom, la classe, la spécialisation et les métiers, sans les accents', () => {

@@ -3,10 +3,11 @@ import { eq } from 'drizzle-orm';
 import type { DbOrTx } from '../db/index.ts';
 import { characters, guilds, sheets } from '../db/schema.ts';
 import { AppError, notFound } from '../errors.ts';
+import { guildRightsOf } from '../guilds/rights.ts';
 import { managesSignupOf } from '../raids/access.ts';
 import { findItems, toEquipment } from './gear.ts';
 import { type RefreshDeps, refreshCharacter } from './refresh.ts';
-import { type CharacterRow, guildIdsOf, toCharacterDto } from './store.ts';
+import { type CharacterRow, toCharacterDto } from './store.ts';
 
 const FRESH_MS = 15 * 60_000;
 
@@ -14,9 +15,9 @@ type Viewed = Pick<CharacterRow, 'userId' | 'guildId'>;
 
 /** Dit si l'utilisateur voit la fiche d'un personnage hors de tout raid : le sien, ou de sa guilde. */
 export function sheetViewer(db: DbOrTx, userId: number) {
-  const guildIds = guildIdsOf(db, userId);
+  const myGuilds = guildRightsOf(db, userId);
   return (character: Viewed) =>
-    character.userId === userId || (character.guildId !== null && guildIds.has(character.guildId));
+    character.userId === userId || (character.guildId !== null && myGuilds.has(character.guildId));
 }
 
 function findVisible(db: DbOrTx, characterId: number, userId: number): CharacterRow {

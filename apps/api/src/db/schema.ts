@@ -40,6 +40,18 @@ export const guilds = sqliteTable('guilds', {
   syncedAt: timestamp('synced_at'),
 });
 
+/**
+ * Droits choisis par une guilde ; sans ligne, ceux par défaut. Hors de `guilds`, qui est une donnée
+ * Blizzard : perdre une guilde de vue ne doit pas effacer ses choix.
+ */
+export const guildSettings = sqliteTable('guild_settings', {
+  guildId: integer('guild_id').primaryKey(),
+  /** Dernier rang qui peut créer un raid de guilde ; null pour tous les membres. */
+  raidRank: integer('raid_rank'),
+  /** Dernier rang qui peut changer ces réglages. */
+  settingsRank: integer('settings_rank').notNull(),
+});
+
 /** Données Blizzard : rafraîchies ou supprimées avant 30 jours (conditions d'utilisation de l'API). */
 export const characters = sqliteTable(
   'characters',
@@ -57,6 +69,8 @@ export const characters = sqliteTable(
     faction: text('faction').$type<Faction>().notNull(),
     rulesetName: text('ruleset_name'),
     guildId: integer('guild_id').references(() => guilds.id),
+    /** Rang dans cette guilde, 0 pour le GM ; null tant que la liste de ses membres ne l'a pas donné. */
+    guildRank: integer('guild_rank'),
     /** Date de l'information sur la guilde : une plus ancienne ne la remplace pas. */
     guildAsOf: timestamp('guild_as_of'),
     refreshedAt: timestamp('refreshed_at').notNull(),

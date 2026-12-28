@@ -1,5 +1,5 @@
 import { type Character, mainTree, type OwnCharacter } from '@frp/shared';
-import { and, asc, desc, eq, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type {
   BlizzardCharacter,
   BlizzardGuild,
@@ -8,6 +8,7 @@ import type {
 } from '../blizzard/client.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, guilds, sheets } from '../db/schema.ts';
+import { guildRightsOf } from '../guilds/rights.ts';
 
 export type CharacterRow = typeof characters.$inferSelect;
 export type GuildRow = typeof guilds.$inferSelect;
@@ -38,12 +39,17 @@ function saveGuild(db: DbOrTx, { id, name, slug }: BlizzardGuild) {
 
 /**
  * Seul endroit qui change la guilde d'un personnage. Sa fiche et la liste des membres se contredisent
- * après une arrivée ou une exclusion : la plus récente des deux informations l'emporte.
+ * après une arrivée ou une exclusion : la plus récente des deux informations l'emporte. Changer de
+ * guilde fait perdre son rang.
  */
-function setGuild(db: DbOrTx, characterId: number, guildId: number | null, asOf: Date) {
+function setGuild(db: DbOrTx, who: SQL | undefined, guildId: number | null, asOf: Date) {
   db.update(characters)
-    .set({ guildId, guildAsOf: asOf })
-    .where(and(eq(characters.id, characterId), knownBefore(asOf)))
+    .set({
+      guildId,
+      guildRank: sql`case when ${characters.guildId} = ${guildId} then ${characters.guildRank} end`,
+      guildAsOf: asOf,
+    })
+    .where(and(who, knownBefore(asOf)))
     .run();
 }
 const knownBefore = (asOf: Date) =>
@@ -65,19 +71,29 @@ export function saveCharacter(
   // Une guilde absente (`undefined`) n'a pas pu être lue : celle déjà connue reste.
   if (guild === undefined) return;
   if (guild) saveGuild(db, guild);
-  setGuild(db, id, guild === null ? null : guild.id, lastPlayedAt ?? new Date(0));
+  setGuild(
+    db,
+    eq(characters.id, id),
+    guild === null ? null : guild.id,
+    lastPlayedAt ?? new Date(0),
+  );
 }
 
 /** Enregistre les membres d'une guilde, et en retire ceux qui n'y figurent plus. */
 export function importMembers(db: Db, guildId: number, list: GuildMemberList, now: Date) {
   db.transaction((tx) => {
-    for (const { id, ...identity } of list.members) {
+    for (const { id, rank, ...identity } of list.members) {
       const values = { ...identity, refreshedAt: now };
       tx.insert(characters)
         .values({ id, ...values, raceName: 'Race inconnue' })
         .onConflictDoUpdate({ target: characters.id, set: values })
         .run();
-      setGuild(tx, id, guildId, list.asOf);
+      setGuild(tx, eq(characters.id, id), guildId, list.asOf);
+      // Même si sa fiche est plus récente que la liste : elle confirme la guilde, sans dire le rang.
+      tx.update(characters)
+        .set({ guildRank: rank })
+        .where(and(eq(characters.id, id), eq(characters.guildId, guildId)))
+        .run();
     }
     if (!list.complete) return;
     const gone = and(
@@ -91,7 +107,7 @@ export function importMembers(db: Db, guildId: number, list: GuildMemberList, no
     tx.delete(characters)
       .where(and(gone, isNull(characters.userId)))
       .run();
-    tx.update(characters).set({ guildId: null, guildAsOf: list.asOf }).where(gone).run();
+    setGuild(tx, gone, null, list.asOf);
   });
 }
 
@@ -116,6 +132,7 @@ export function importCharacters(db: Db, userId: number, list: CharacterList, no
 }
 
 export function listCharacters(db: Db, userId: number): OwnCharacter[] {
+  const rights = guildRightsOf(db, userId);
   return db
     .select({ character: characters, guild: guilds, talents: sheets.specializations })
     .from(characters)
@@ -126,18 +143,13 @@ export function listCharacters(db: Db, userId: number): OwnCharacter[] {
     .all()
     .map(({ character, guild, talents }) => ({
       ...toCharacterDto(character, guild),
+      guild: guild && {
+        id: guild.id,
+        name: guild.name,
+        canCreateRaids: rights.get(guild.id)?.canCreateRaids ?? false,
+      },
       mainTreeId: mainTree(talents ?? [])?.id ?? null,
     }));
-}
-
-/** Guildes dont l'utilisateur a au moins un personnage membre. */
-export function guildIdsOf(db: DbOrTx, userId: number): Set<number> {
-  const rows = db
-    .selectDistinct({ id: characters.guildId })
-    .from(characters)
-    .where(and(eq(characters.userId, userId), isNotNull(characters.guildId)))
-    .all();
-  return new Set(rows.flatMap(({ id }) => id ?? []));
 }
 
 /** Nom d'une guilde ; null si plus aucun personnage connu n'en fait partie. */

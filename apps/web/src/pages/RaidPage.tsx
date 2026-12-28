@@ -29,7 +29,7 @@ export function RaidPage() {
       <MySignup raid={raid} mine={mine} />
       <RaidGroups raid={raid} mine={mine} />
       <SignupList raid={raid} />
-      {raid.isManager && <Managers raid={raid} myUserId={myUserId} />}
+      {(raid.isManager || raid.canTakeOver) && <Managers raid={raid} myUserId={myUserId} />}
     </div>
   );
 }

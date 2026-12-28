@@ -13,6 +13,7 @@ import {
 } from '@frp/shared';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
+import type { raidGuildsOf } from '../../lib/guilds.ts';
 import { Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, Card, Notice } from '../ui.tsx';
 
@@ -45,6 +46,7 @@ function useRaidFields(guilds: Guild[], initial?: RaidInput) {
 
 export function RaidForm({
   guilds,
+  guildLocked = false,
   initial,
   submitLabel,
   cancelTo,
@@ -52,8 +54,10 @@ export function RaidForm({
   error,
   onSubmit,
 }: {
-  /** Guildes proposées ; la première est choisie d'office pour un nouveau raid. */
-  guilds: Guild[];
+  /** La première guilde proposée est choisie d'office pour un nouveau raid. */
+  guilds: ReturnType<typeof raidGuildsOf>;
+  /** Vrai pour un gestionnaire : seul le propriétaire change la guilde du raid. */
+  guildLocked?: boolean;
   initial?: RaidInput;
   submitLabel: string;
   cancelTo: string;
@@ -61,7 +65,8 @@ export function RaidForm({
   error: Error | null;
   onSubmit: (input: RaidInput) => void;
 }) {
-  const { fields, set, chooseInstance } = useRaidFields(guilds, initial);
+  const { offered, refused } = guilds;
+  const { fields, set, chooseInstance } = useRaidFields(offered, initial);
 
   const groups = groupCount(Number(fields.raidSize));
 
@@ -142,10 +147,11 @@ export function RaidForm({
           <Field label="Qui peut voir ce raid ?">
             <select
               className={inputClass}
+              disabled={guildLocked}
               value={fields.guildId ?? ''}
               onChange={(e) => set({ guildId: e.target.value ? Number(e.target.value) : null })}
             >
-              {guilds.map((guild) => (
+              {offered.map((guild) => (
                 <option key={guild.id} value={guild.id}>
                   La guilde « {guild.name} »
                 </option>
@@ -154,10 +160,19 @@ export function RaidForm({
             </select>
           </Field>
           <p className="text-sm text-muted">
-            {guilds.length > 0
-              ? "Un raid de guilde apparaît sur l'accueil de ses membres, même sans le lien."
-              : "Pour le réserver à ta guilde, actualise d'abord tes personnages."}
+            {guildLocked
+              ? 'Seul le propriétaire du raid peut changer ce choix.'
+              : offered.length + refused.length > 0
+                ? "Un raid de guilde apparaît sur l'accueil de ses membres, même sans le lien."
+                : "Pour le réserver à ta guilde, actualise d'abord tes personnages."}
           </p>
+          {!guildLocked && refused.length > 0 && (
+            <p className="text-sm text-muted">
+              Ton rang ne te permet pas de créer un raid pour{' '}
+              {refused.map(({ name }) => `« ${name} »`).join(', ')}. S'il vient de changer,
+              actualise tes personnages.
+            </p>
+          )}
         </div>
         <Field label="Description (facultatif)">
           <textarea

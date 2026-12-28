@@ -3,6 +3,7 @@ import { findGuildName } from '../characters/store.ts';
 import type { DbOrTx } from '../db/index.ts';
 import { characters, raidManagers, raids, signups } from '../db/schema.ts';
 import { AppError, forbidden, notFound } from '../errors.ts';
+import { guildRightsOf } from '../guilds/rights.ts';
 
 export type RaidRow = typeof raids.$inferSelect;
 export type RaidAccess = ReturnType<typeof findRaid>;
@@ -61,6 +62,15 @@ export function findOwnedRaid(db: DbOrTx, raidId: string, userId: number): RaidR
   const { raid, isOwner } = findRaid(db, raidId, userId);
   if (!isOwner) throw forbidden('Action réservée au propriétaire du raid');
   return raid;
+}
+
+/**
+ * Vrai si l'utilisateur peut devenir propriétaire du raid : qui configure la guilde peut en reprendre
+ * les raids, dont le propriétaire a pu perdre son rang, partir ou disparaître.
+ */
+export function canTakeOver(db: DbOrTx, { raid, isOwner }: RaidAccess, userId: number): boolean {
+  if (isOwner || raid.guildId === null) return false;
+  return guildRightsOf(db, userId).get(raid.guildId)?.canConfigure ?? false;
 }
 
 /** Vrai si le personnage est inscrit à un raid que l'utilisateur gère. */

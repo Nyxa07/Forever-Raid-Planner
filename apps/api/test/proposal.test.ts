@@ -5,13 +5,13 @@ import { character, fakeBlizzard, fillGroups, raidInput, setup, VEILLEURS } from
 const COUNT = 8;
 const [WEDNESDAY, NEXT_WEDNESDAY] = ['2027-01-13T19:30:00.000Z', '2027-01-20T19:30:00.000Z'];
 
-/** Huit joueurs de la même guilde ; le premier crée les raids. */
+/** Huit joueurs de la même guilde ; le premier, son GM, crée les raids. */
 async function setupProposal() {
   const numbers = Array.from({ length: COUNT }, (_, i) => i + 1);
   const accounts = Object.fromEntries(
     numbers.map((n) => [n, [character(n, { guild: VEILLEURS })]]),
   );
-  const ctx = await setup(fakeBlizzard(accounts));
+  const ctx = await setup(fakeBlizzard(accounts, { 1: 0 }));
   const players = await Promise.all(numbers.map((n) => ctx.login(String(n))));
   const player = (n: number) => players[n - 1] as (typeof players)[number];
   const owner = player(1);

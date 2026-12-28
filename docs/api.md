@@ -14,6 +14,7 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `GET /api/characters`                    | connecté                  | → `OwnCharacter[]`, les siens                |
 | `GET /api/characters/:id/sheet`          | voir « Fiches »           | → `CharacterSheet`                           |
 | `GET /api/guilds`                        | connecté                  | → `GuildDetail[]`, les siennes               |
+| `PUT /api/guilds/:id/settings`           | voir « Droits de guilde » | `GuildSettings` → `GuildSettings`            |
 | `GET /api/raids`                         | connecté                  | → `RaidSummary[]`                            |
 | `POST /api/raids`                        | connecté                  | `RaidInput` → 201 `RaidDetail`               |
 | `GET /api/raids/:id`                     | connecté                  | → `RaidDetail`                               |
@@ -23,6 +24,7 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `PUT /api/raids/:id/roster`              | gestionnaire              | `RosterInput` → `RaidDetail`                 |
 | `GET /api/raids/:id/roster/proposal`     | gestionnaire              | → `RosterProposal`, sans rien enregistrer    |
 | `PUT /api/raids/:id/publication`         | gestionnaire              | `{ published }` → `RaidDetail`               |
+| `PUT /api/raids/:id/owner`               | voir « Droits de guilde » | → `RaidDetail`, dont on devient propriétaire |
 | `PUT /api/raids/:id/managers/:userId`    | propriétaire              | → `RaidDetail`                               |
 | `DELETE /api/raids/:id/managers/:userId` | propriétaire, ou soi-même | → `RaidDetail`, ou 204 si l'accès est perdu  |
 
@@ -31,7 +33,9 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 **Accès.** `guildId` réserve un raid à une guilde ; null l'ouvre à toute personne connectée qui a le
 lien, dont l'identifiant est aléatoire (au moins 96 bits). Un raid réservé donne 403 `guild_only` à
 qui n'a aucun personnage dans la guilde, sauf à ses gestionnaires et à ses inscrits. On ne le réserve
-qu'à une guilde dont on fait partie (400 `unknown_guild`). Un raid inconnu donne 404 `not_found`.
+qu'à une guilde dont on fait partie (400 `unknown_guild`), et où l'on a le droit de créer un raid (403
+`forbidden`). Tout le monde peut créer un raid ouvert. Seul le propriétaire change `guildId` (403
+`forbidden`) : un gestionnaire pourrait sinon amener le raid dans sa guilde, puis le reprendre. Un raid inconnu donne 404 `not_found`.
 
 **Liste.** `GET /api/raids` renvoie les raids gérés ou rejoints, à venir ou passés depuis moins de 30
 jours, et les raids réservés aux guildes de l'utilisateur, à venir ou de la semaine en cours, qui va
@@ -40,15 +44,29 @@ récent au plus ancien.
 
 **Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Dès qu'un
 utilisateur est dans une guilde, tous ses membres sont suivis, qu'ils utilisent l'app (`usesApp`) ou
-non : la liste est lue à la première connexion, en arrière-plan, puis une fois par jour. Un personnage
-absent de cette liste n'est plus de la guilde. Quand la liste et la fiche d'un personnage se
+non : la liste est lue à chaque connexion, leurs fiches en arrière-plan à la première, puis le tout une
+fois par jour. Un personnage absent de cette liste n'est plus de la guilde. Quand la liste et la fiche d'un personnage se
 contredisent, la plus récente l'emporte : une fiche date de la dernière partie du joueur. Une panne
 laisse la dernière guilde connue. `syncing` signale une lecture en cours ; interrompue, elle reprend au
 démarrage ou à la prochaine connexion d'un membre. `GET /api/guilds` lit la base, sans jamais
 interroger Blizzard.
 
+**Droits de guilde.** Chaque guilde a deux réglages, de la forme « du GM jusqu'à ce rang » : `raidRank`,
+qui peut créer un raid réservé à la guilde (null : tous ses membres), et `settingsRank`, qui peut changer
+ces réglages et reprendre un raid. Par défaut, le GM et le rang 1. Blizzard donne le numéro des rangs, de
+0 pour le GM à 9, jamais leur nom. Le rang d'un joueur est celui de son personnage le mieux placé dans la
+guilde ; il ne compte pas dans une autre. Il n'est que dans la liste des membres, relue à chaque connexion
+et une fois par jour : une promotion se voit en se reconnectant. Un rang inconnu ne donne que les droits de
+tous les membres. Personne ne peut se retirer `settingsRank` (400 `own_rank`) : le GM le garde toujours.
+Les réglages d'une guilde inconnue, ou dont on ne fait pas partie, donnent 404 `not_found`.
+
+Le droit de créer se vérifie quand on réserve le raid, jamais ensuite : qui perd son rang, ou quitte la
+guilde, garde ses raids. Ceux qui peuvent configurer la guilde peuvent en devenir propriétaires
+(`canTakeOver`, `PUT owner`) ; l'ancien propriétaire en reste gestionnaire, et peut être retiré.
+
 **Gestionnaires.** Le créateur est propriétaire et gestionnaire. Il peut nommer d'autres
-gestionnaires parmi les inscrits (400 `not_signed_up` sinon). Il ne peut pas être retiré
+gestionnaires parmi les inscrits (400 `not_signed_up` sinon), quel que soit leur rang : ils gèrent ce raid,
+sans aucun droit sur la guilde. Il ne peut pas être retiré
 (400 `owner_required`). Une action interdite donne 403 `forbidden`.
 
 **Dates.** Créer un raid dans le passé, ou le déplacer dans le passé, donne 400 `past_date`.

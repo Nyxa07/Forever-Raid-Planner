@@ -38,7 +38,10 @@ export interface BlizzardCharacter {
 export type GuildMember = Omit<
   BlizzardCharacter,
   'raceName' | 'rulesetName' | 'guild' | 'lastPlayedAt'
->;
+> & {
+  /** 0 pour le GM, puis de haut en bas. Seule cette liste le donne, sans le nom du rang. */
+  rank: number | null;
+};
 
 export interface GuildMemberList {
   members: GuildMember[];
@@ -135,7 +138,7 @@ const profileCharacter = baseCharacter.extend({
   guild: z.object({ id: z.number(), name: z.string(), slug: z.string().nullish() }).nullish(),
   last_login_timestamp: z.number().nullish(),
 });
-const guildMember = z.object({ character: listedCharacter });
+const guildMember = z.object({ character: listedCharacter, rank: z.number().int().nullish() });
 
 const equipped = z.object({
   item: z.object({ id: z.number() }),
@@ -554,13 +557,13 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         .parse(await res.json());
       const readable = keepValid('membre de guilde', guildMember, members);
       return {
-        members: readable.map(({ character: c }) => {
+        members: readable.map(({ character: c, rank }) => {
           const {
             raceName: _,
             rulesetName: __,
             ...member
           } = toCharacter(c, c.playable_class, c.playable_race);
-          return member;
+          return { ...member, rank: rank ?? null };
         }),
         complete: members.length > 0 && readable.length === members.length,
         asOf: new Date(Number.isNaN(asOf) ? now() : asOf),

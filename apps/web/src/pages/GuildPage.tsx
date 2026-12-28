@@ -3,7 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CharacterDialog } from '../components/character/CharacterDialog.tsx';
 import { inputClass } from '../components/form.tsx';
-import { Badge, buttonClass, ClassName, LoadState, Notice, PageTitle } from '../components/ui.tsx';
+import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
+import {
+  Badge,
+  Button,
+  buttonClass,
+  ClassName,
+  LoadState,
+  Notice,
+  PageTitle,
+} from '../components/ui.tsx';
 import { loginUrl } from '../lib/api.ts';
 import { averageLabel, piecesLabel } from '../lib/gear.ts';
 import { guildsQuery, searchMembers } from '../lib/guilds.ts';
@@ -73,14 +82,29 @@ function GuildSection({
   search: string;
   onOpen: (member: GuildMember) => void;
 }) {
+  const [configuring, setConfiguring] = useState(false);
   const found = searchMembers(guild.members, search);
   const { length } = guild.members;
   const count = search.trim() ? `${found.length} sur ${length}` : length;
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold wrap-anywhere">
-        {guild.name} <span className="font-normal text-muted">({count})</span>
-      </h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
+          {guild.name} <span className="font-normal text-muted">({count})</span>
+        </h2>
+        {guild.canConfigure && (
+          <Button
+            variant="secondary"
+            aria-expanded={configuring}
+            onClick={() => setConfiguring(!configuring)}
+          >
+            Réglages
+          </Button>
+        )}
+      </div>
+      {guild.canConfigure && configuring && (
+        <GuildSettingsForm guild={guild} onClose={() => setConfiguring(false)} />
+      )}
       {guild.syncing && (
         <p role="status" className="mb-3 text-sm text-muted">
           Lecture des fiches chez Blizzard en cours…

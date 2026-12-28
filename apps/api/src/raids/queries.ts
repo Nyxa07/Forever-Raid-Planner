@@ -22,7 +22,14 @@ import {
   signups,
   users,
 } from '../db/schema.ts';
-import { findRaid, type RaidAccess, type RaidRow, raidsSeenBy, signupsOpen } from './access.ts';
+import {
+  canTakeOver,
+  findRaid,
+  type RaidAccess,
+  type RaidRow,
+  raidsSeenBy,
+  signupsOpen,
+} from './access.ts';
 
 const LISTED_AFTER_MS = 30 * 86_400_000;
 
@@ -93,6 +100,7 @@ export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): 
     guildId: raid.guildId,
     guildName: raid.guildId === null ? null : findGuildName(db, raid.guildId),
     isOwner,
+    canTakeOver: canTakeOver(db, access, userId),
     managers: listManagers(db, raid),
     signups: listSignups(db, access, userId),
     rosterPublished: raid.rosterPublished,

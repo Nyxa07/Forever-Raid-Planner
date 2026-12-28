@@ -9,6 +9,7 @@ import {
   RIVAUX,
   setup,
   sheet,
+  toGuildMember,
   VEILLEURS,
 } from './helpers.ts';
 
@@ -35,17 +36,21 @@ async function setupGuild() {
   const blizzard = fakeBlizzard(accounts);
   const calls: string[] = [];
   /** Membres selon la liste de Blizzard, datée de maintenant sauf si `asOf` est donné. */
-  const roster: { ids: number[]; complete: boolean; asOf?: Date } = {
+  const roster: {
+    ids: number[];
+    /** Simple membre, au rang 5, sauf ceux-ci. */
+    ranks: Record<number, number>;
+    complete: boolean;
+    asOf?: Date;
+  } = {
     ids: [1, 2, 10, 11, 12],
+    ranks: { 1: 0 },
     complete: true,
   };
   blizzard.guildMembers = async (slug) => {
     calls.push(`guilde ${slug}`);
     if (slug !== 'veilleurs') return null;
-    const members = roster.ids.map((id) => {
-      const { guild: _, lastPlayedAt: __, raceName: ___, rulesetName: ____, ...listed } = get(id);
-      return listed;
-    });
+    const members = roster.ids.map((id) => toGuildMember(get(id), roster.ranks[id] ?? 5));
     return { members, complete: roster.complete, asOf: roster.asOf ?? ctx.clock.now };
   };
   blizzard.character = async (slug) => {
@@ -122,7 +127,8 @@ describe('page de guilde', () => {
     calls.length = 0;
     const [guild] = await guildsOf(player);
     expect(calls).toEqual([]);
-    expect(guild).toMatchObject({ id: 5, name: 'Veilleurs' });
+    expect(guild).toMatchObject({ id: 5, name: 'Veilleurs', myRank: 0 });
+    expect(guild?.members.map((m) => m.rank)).toEqual([0, 5, 5, 5, 5]);
     expect(guild?.members.map((m) => [m.fullName, m.level, m.usesApp])).toEqual([
       ['Perso1 Test', 60, true],
       ['Perso2 Test', 60, false],
@@ -243,6 +249,33 @@ describe('lecture quotidienne', () => {
     ]);
   });
 
+  it("suit les changements de rang, même d'un joueur qui a joué après la date de la liste", async () => {
+    const { daysLater, guildsOf, login, loginAndSync, maintain, roster } = await setupGuild();
+    const player = await loginAndSync('1');
+    const rank = async () => (await guildsOf(player))[0]?.myRank;
+    // La fiche du joueur date du 9 à 20 h.
+    roster.asOf = new Date('2027-01-09T19:00:00Z');
+    roster.ranks = { 1: 1 };
+    daysLater(1);
+    await maintain();
+    expect(await rank()).toBe(1);
+    // Se reconnecter suffit, sans attendre la lecture du lendemain.
+    roster.ranks = { 1: 4 };
+    await login('1');
+    expect(await rank()).toBe(4);
+  });
+
+  it('oublie le rang de qui change de guilde', async () => {
+    const { accounts, get, guildsOf, login, loginAndSync, world } = await setupGuild();
+    await loginAndSync('1');
+    // La liste des Rivaux est illisible : son rang y est inconnu.
+    world.set(1, { ...get(1), guild: RIVAUX, lastPlayedAt: new Date('2027-01-10T20:00:00Z') });
+    accounts[1] = [get(1)];
+    expect(await guildsOf(await login('1'))).toMatchObject([
+      { name: 'Rivaux', myRank: null, canConfigure: false },
+    ]);
+  });
+
   it('reprend au démarrage une première lecture interrompue par une panne', async () => {
     const { blizzard, errors, guildsOf, login, maintain } = await setupGuild();
     const { character: readProfile } = blizzard;
@@ -274,6 +307,26 @@ describe('lecture quotidienne', () => {
     await maintain();
     expect(await memberIds(player)).toHaveLength(5);
     expect(errors).toHaveLength(1);
+  });
+
+  it("garde les réglages d'une guilde perdue de vue, puis retrouvée", async () => {
+    const { accounts, daysLater, db, get, guildsOf, login, loginAndSync, maintain, world } =
+      await setupGuild();
+    const player = await loginAndSync('1');
+    const settings = { raidRank: null, settingsRank: 0 };
+    await player.call('PUT', '/api/guilds/5/settings', settings);
+    const move = async (guild: typeof VEILLEURS | null, lastPlayedAt: string) => {
+      world.set(1, { ...get(1), guild, lastPlayedAt: new Date(lastPlayedAt) });
+      accounts[1] = [get(1)];
+      return login('1');
+    };
+    await move(null, '2027-01-10T20:00:00Z');
+    daysLater(1);
+    await maintain();
+    expect(await db.query.guilds.findMany()).toEqual([]);
+
+    const back = await move(VEILLEURS, '2027-01-11T20:00:00Z');
+    expect(await guildsOf(back)).toMatchObject([{ id: 5, settings, myRank: 0 }]);
   });
 
   it("efface les membres d'une guilde que plus personne ne suit", async () => {

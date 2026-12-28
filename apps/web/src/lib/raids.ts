@@ -54,6 +54,7 @@ export const raidApi = {
   saveRoster: (id: string, roster: RosterInput) => write(`/${id}/roster`, 'PUT', roster),
   proposeRoster: (id: string) => api<RosterProposal>(`/raids/${id}/roster/proposal`),
   publish: (id: string, published: boolean) => write(`/${id}/publication`, 'PUT', { published }),
+  takeOver: (id: string) => write(`/${id}/owner`, 'PUT'),
   addManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'PUT'),
   removeManager: (id: string, userId: number) =>
     write<RaidIfVisible>(`/${id}/managers/${userId}`, 'DELETE'),

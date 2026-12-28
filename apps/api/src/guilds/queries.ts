@@ -1,16 +1,18 @@
 import { type GuildDetail, type GuildMember, mainTree } from '@frp/shared';
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { findItems, toEquipment } from '../characters/gear.ts';
-import { type CharacterRow, guildIdsOf, toCharacterDto } from '../characters/store.ts';
+import { type CharacterRow, toCharacterDto } from '../characters/store.ts';
 import type { DbOrTx } from '../db/index.ts';
 import { characters, guilds, sheets } from '../db/schema.ts';
+import { type GuildRights, guildRightsOf } from './rights.ts';
 import { isSyncing } from './sync.ts';
 
 type SheetRow = typeof sheets.$inferSelect;
 
 /** Guildes de l'utilisateur et leurs membres connus, sans rien demander à Blizzard. */
 export function listGuilds(db: DbOrTx, userId: number): GuildDetail[] {
-  const ids = [...guildIdsOf(db, userId)];
+  const rights = guildRightsOf(db, userId);
+  const ids = [...rights.keys()];
   const rows = db
     .select({ character: characters, sheet: sheets })
     .from(characters)
@@ -28,6 +30,7 @@ export function listGuilds(db: DbOrTx, userId: number): GuildDetail[] {
     const { items: __, ...gear } = toEquipment(sheet?.equipment ?? [], known);
     return {
       ...identity,
+      rank: character.guildRank,
       usesApp: character.userId !== null,
       sheet: sheet && {
         gear,
@@ -35,6 +38,10 @@ export function listGuilds(db: DbOrTx, userId: number): GuildDetail[] {
         professions: sheet.professions.filter((p) => p.isPrimary).map((p) => p.name),
       },
     };
+  };
+  const rightsIn = (guildId: number) => {
+    const { settings, rank, canConfigure } = rights.get(guildId) as GuildRights;
+    return { settings, myRank: rank, canConfigure };
   };
   return db
     .select()
@@ -46,6 +53,7 @@ export function listGuilds(db: DbOrTx, userId: number): GuildDetail[] {
       id,
       name,
       syncing: isSyncing(db, id),
+      ...rightsIn(id),
       members: rows
         .filter(({ character }) => character.guildId === id)
         .map(({ character, sheet }) => toMember(character, sheet)),

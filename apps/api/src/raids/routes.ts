@@ -20,6 +20,7 @@ import {
   removeManager,
   saveRoster,
   saveSignup,
+  takeOverRaid,
   updateRaid,
   withdrawSignup,
 } from './commands.ts';
@@ -114,6 +115,11 @@ export function raidRoutes(app: App, { db, now }: Deps) {
       return detail(req, req.params.id);
     },
   );
+
+  app.put('/api/raids/:id/owner', { schema: { params: raidParams, response } }, async (req) => {
+    takeOverRaid(db, req.params.id, currentUser(req).id);
+    return detail(req, req.params.id);
+  });
 
   app.put(
     '/api/raids/:id/managers/:userId',

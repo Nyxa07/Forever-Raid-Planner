@@ -8,7 +8,7 @@ import {
 } from '@frp/shared';
 import { eq, notLike } from 'drizzle-orm';
 import { upsertUser } from '../src/auth/sessions.ts';
-import { importCharacters } from '../src/characters/store.ts';
+import { importCharacters, importMembers } from '../src/characters/store.ts';
 import type { Db } from '../src/db/index.ts';
 import { raidManagers, raids, users } from '../src/db/schema.ts';
 import {
@@ -19,16 +19,16 @@ import {
   updateRaid,
 } from '../src/raids/commands.ts';
 import { getRaid } from '../src/raids/queries.ts';
-import { FICTIONAL, GUILD, OTHER_GUILD, PLAYERS } from './players.ts';
+import { FICTIONAL, fictionalMembers, GUILD, OTHER_GUILD, PLAYERS } from './players.ts';
 
 const DAY_MS = 86_400_000;
 const daysAfter = (now: Date, days: number) => new Date(now.getTime() + days * DAY_MS);
 const eveningAfter = (now: Date, days: number) =>
   fromParisInput(`${parisDay(daysAfter(now, days).toISOString())}T20:30`);
 
-/** L'officier dont les vrais comptes gèrent aussi les raids. */
-const [OFFICER, SECOND_OFFICER] = PLAYERS.map((player) => player.bnetId) as [string, string];
-const OTHER_OFFICER = PLAYERS.find(({ main }) => main.guild === OTHER_GUILD)?.bnetId;
+/** Le GM, dont les vrais comptes gèrent aussi les raids, et un officier. */
+const [GUILD_MASTER, OFFICER] = PLAYERS.map((player) => player.bnetId) as [string, string];
+const OTHER_GUILD_MASTER = PLAYERS.find(({ main }) => main.guild === OTHER_GUILD)?.bnetId;
 
 type Member = (typeof PLAYERS)[number] & { userId: number };
 type Answer = (member: Member) => Attendance | null;
@@ -46,14 +46,18 @@ export function seed(db: Db, now: Date) {
       importCharacters(db, userId, { characters: player.characters, complete: true }, now);
       return { ...player, userId };
     });
+    // Leur rang, sans lequel personne ne pourrait créer les raids.
+    for (const { id } of [GUILD, OTHER_GUILD]) {
+      importMembers(db, id, { members: fictionalMembers(id), complete: true, asOf: now }, now);
+    }
     if (isNew) seedRaids(db, members, now);
   })();
 }
 
 function seedRaids(db: Db, members: Member[], now: Date) {
   const idOf = (bnetId?: string) => members.find((m) => m.bnetId === bnetId)?.userId ?? 0;
+  const master = idOf(GUILD_MASTER);
   const officer = idOf(OFFICER);
-  const second = idOf(SECOND_OFFICER);
 
   /** Crée un raid et y inscrit ceux qui répondent parmi les joueurs qui le voient. */
   function open(ownerId: number, input: Partial<RaidInput>, answer: Answer, at = now): string {
@@ -109,7 +113,7 @@ function seedRaids(db: Db, members: Member[], now: Date) {
 
   // Gérés aussi par les vrais comptes : à composer, en brouillon, et déjà passé.
   open(
-    officer,
+    master,
     {
       title: "Sommet d'Hyjal du soir",
       description: 'Invitations dès 20 h 15.\nPrévoir potions et résistance au feu.',
@@ -122,9 +126,9 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     raidSize: 40,
     startsAt: eveningAfter(now, 12),
   } as const;
-  compose(open(officer, draft, unlessAbsent), officer, false);
+  compose(open(master, draft, unlessAbsent), master, false);
   const past = { title: 'Hyjal, première visite', startsAt: eveningAfter(now, -3) };
-  compose(open(officer, past, asProfile, daysAfter(now, -10)), officer, true);
+  compose(open(master, past, asProfile, daysAfter(now, -10)), master, true);
 
   // Vus en simple membre : publié, complet, annulé.
   const small = { instance: 'barrow-deeps', raidSize: 10 } as const;
@@ -133,13 +137,13 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     title: 'Profondeurs des Saisons',
     startsAt: eveningAfter(now, 2),
   };
-  compose(open(second, published, only(2, 2, 2, 3)), second, true);
+  compose(open(officer, published, only(2, 2, 2, 3)), officer, true);
   const full = { ...small, title: 'Profondeurs, déjà complet', startsAt: eveningAfter(now, 1) };
-  const fullId = open(second, full, only(2, 3, 2, 3));
-  updateRaid(db, fullId, second, { status: 'closed' }, now);
+  const fullId = open(officer, full, only(2, 3, 2, 3));
+  updateRaid(db, fullId, officer, { status: 'closed' }, now);
   const cancelled = { title: 'Hyjal, reporté', startsAt: eveningAfter(now, 3) };
-  const cancelledId = open(second, cancelled, only(1, 2, 2, 2));
-  updateRaid(db, cancelledId, second, { status: 'cancelled' }, now);
+  const cancelledId = open(officer, cancelled, only(1, 2, 2, 2));
+  updateRaid(db, cancelledId, officer, { status: 'cancelled' }, now);
 
   // Hors de l'accueil : accessible par son lien, et réservé à l'autre guilde.
   const byLink = {
@@ -148,16 +152,16 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     startsAt: eveningAfter(now, 7),
     guildId: null,
   };
-  open(second, byLink, only(1, 1, 1, 2));
+  open(officer, byLink, only(1, 1, 1, 2));
   const elsewhere = {
     title: 'Hyjal, réservé à une autre guilde',
     startsAt: eveningAfter(now, 4),
     guildId: OTHER_GUILD.id,
   };
-  open(idOf(OTHER_OFFICER), elsewhere, unlessAbsent);
+  open(idOf(OTHER_GUILD_MASTER), elsewhere, unlessAbsent);
 }
 
-/** Les vrais comptes gèrent les raids du premier officier : ils voient ainsi l'app des deux côtés. */
+/** Les vrais comptes gèrent les raids du GM : ils voient ainsi l'app des deux côtés. */
 export function shareRaidsWithRealAccounts(db: Db) {
   const accounts = db
     .select({ userId: users.id })
@@ -168,7 +172,7 @@ export function shareRaidsWithRealAccounts(db: Db) {
     .select({ raidId: raids.id })
     .from(raids)
     .innerJoin(users, eq(users.id, raids.ownerId))
-    .where(eq(users.bnetId, OFFICER))
+    .where(eq(users.bnetId, GUILD_MASTER))
     .all();
   const rows = accounts.flatMap(({ userId }) => shared.map(({ raidId }) => ({ raidId, userId })));
   if (rows.length > 0) db.insert(raidManagers).values(rows).onConflictDoNothing().run();

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { RaidForm } from '../components/raid/RaidForm.tsx';
 import { LoadState, PageTitle } from '../components/ui.tsx';
 import { charactersQuery } from '../lib/characters.ts';
-import { guildsOf } from '../lib/guilds.ts';
+import { raidGuildsOf } from '../lib/guilds.ts';
 import { raidApi, useRaidMutation } from '../lib/raids.ts';
 
 export function NewRaidPage() {
@@ -15,7 +15,7 @@ export function NewRaidPage() {
     <>
       <PageTitle>Créer un raid</PageTitle>
       <RaidForm
-        guilds={guildsOf(characters.data)}
+        guilds={raidGuildsOf(characters.data)}
         submitLabel="Créer le raid"
         cancelTo="/"
         pending={create.isPending}

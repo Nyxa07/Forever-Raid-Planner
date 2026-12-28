@@ -8,4 +8,6 @@ export const LIMITS = {
   comment: 200,
   groupName: 40,
   raidSize: { min: 5, max: 40 },
+  /** Une guilde a dix rangs au plus, du GM (0) au dernier (9). */
+  guildRank: 9,
 } as const;
