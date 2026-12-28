@@ -22,7 +22,7 @@ export function suggestedSpec(
   { id, classId, mainTreeId }: OwnCharacter,
   mine: Signup | null,
 ): SpecId | null {
-  if (mine?.spec && mine.character?.id === id) return mine.spec;
+  if (mine?.character?.id === id) return mine.spec;
   const [spec, other] = specsOf(classId).filter((candidate) => {
     const { treeId, role } = SPECS[candidate];
     return treeId === mainTreeId && (!mine || role === mine.role);

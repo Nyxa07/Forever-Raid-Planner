@@ -2,10 +2,8 @@ import { groupCount, type InstanceId, type Role, type SpecId } from '@frp/shared
 
 /** Joueurs visés par une règle : ceux qui remplissent toutes les conditions données. */
 export interface Profile {
-  /** Rôle que donne la spécialisation choisie à l'inscription. */
   role?: Role;
   classIds?: number[];
-  /** Une inscription d'avant ce choix n'en a pas, et n'en remplit donc aucune. */
   specs?: SpecId[];
 }
 

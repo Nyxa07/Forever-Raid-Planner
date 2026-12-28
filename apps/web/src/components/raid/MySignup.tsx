@@ -43,7 +43,7 @@ function Summary({ raid, mine, onEdit }: { raid: RaidDetail; mine: Signup; onEdi
         <p className="flex flex-wrap items-center gap-2">
           <CharacterName signup={mine} />
           <RoleLabel role={mine.role} />
-          {mine.spec && <span className="text-muted">{specName(mine.spec)}</span>}
+          <span className="text-muted">{specName(mine.spec)}</span>
           <AttendanceBadge attendance={mine.attendance} />
         </p>
         {mine.comment && <p className="text-sm italic wrap-anywhere">« {mine.comment} »</p>}

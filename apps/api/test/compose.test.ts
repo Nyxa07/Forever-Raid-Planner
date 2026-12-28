@@ -1,18 +1,21 @@
-import type { Role, Roster } from '@frp/shared';
+import { type Roster, SPEC_IDS, type SpecId } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
 import { compose, type Player } from '../src/raids/compose.ts';
 import { CLASS, DEFAULT_RULES, type Profile, type Rules, rulesFor } from '../src/raids/rules.ts';
 
-const [WARRIOR, PRIEST, MAGE, DRUID] = [1, 5, 8, 11];
+const TANK = 'warrior-protection';
+const HEALER = 'priest-holy';
+const DPS = 'mage-frost';
 
-const player = (
-  signupId: number,
-  role: Role = 'ranged',
-  classId: number | null = MAGE,
-  over: Partial<Player> = {},
-): Player => ({ signupId, role, classId, spec: null, maybe: false, previousGroup: null, ...over });
+const player = (signupId: number, spec: SpecId = DPS, over: Partial<Player> = {}): Player => ({
+  signupId,
+  spec,
+  maybe: false,
+  previousGroup: null,
+  ...over,
+});
 /** `count` joueurs identiques, numérotés à partir de `from`. */
-const many = (from: number, count: number, ...as: [Role?, number?, Partial<Player>?]) =>
+const many = (from: number, count: number, ...as: [SpecId?, Partial<Player>?]) =>
   Array.from({ length: count }, (_, i) => player(from + i, ...as));
 
 const empty = (raidSize: number): Roster => ({
@@ -68,25 +71,25 @@ describe('places', () => {
     expect(groups).toEqual([[1, 2, 5, 6, 3]]);
     expect(bench).toEqual([4]);
     // Même s'il était là la dernière fois, ou si son rôle manque.
-    const wanted = player(3, 'healer', PRIEST, { previousGroup: 0 });
+    const wanted = player(3, HEALER, { previousGroup: 0 });
     const counts = { ...NO_RULES.counts, healer: { min: 1, max: 1 } };
     const all = [...many(1, 2), wanted, ...many(4, 4)];
     expect(propose(5, all, { roster, rules: { ...NO_RULES, counts } }).bench).toEqual([4, 3]);
     // Un remplaçant sûr de venir passe avant un « peut-être ».
-    const unsure = [...many(1, 5), player(8, 'ranged', MAGE, { maybe: true })];
+    const unsure = [...many(1, 5), player(8, DPS, { maybe: true })];
     expect(propose(5, unsure, { roster })).toEqual({ groups: [[1, 2, 5, 3, 4]], bench: [8] });
   });
 
   it('rend à chacun son groupe de la dernière fois, tant qu’il y reste une place', () => {
-    const returning = many(1, 6, 'ranged', MAGE, { previousGroup: 1 });
-    const { bench, groups } = propose(10, [...returning, player(7, 'tank', WARRIOR)]);
+    const returning = many(1, 6, DPS, { previousGroup: 1 });
+    const { bench, groups } = propose(10, [...returning, player(7, TANK)]);
     expect(groups[1]).toEqual([1, 2, 3, 4, 5]);
     expect(groups[0]).toEqual(expect.arrayContaining([6, 7]));
     expect(bench).toEqual([]);
   });
 
   it('dit si quelqu’un a vraiment retrouvé son groupe', () => {
-    const returning = [player(1, 'ranged', MAGE, { previousGroup: 1 })];
+    const returning = [player(1, DPS, { previousGroup: 1 })];
     const hasReturned = (raidSize: number, roster = empty(raidSize)) =>
       compose(raidSize, roster, returning, NO_RULES).hasReturned;
     expect(hasReturned(10)).toBe(true);
@@ -99,7 +102,7 @@ describe('places', () => {
   });
 
   it('place les « peut-être » après les présents, même de retour, et le surplus en remplaçant', () => {
-    const maybe = player(1, 'tank', WARRIOR, { maybe: true, previousGroup: 0 });
+    const maybe = player(1, TANK, { maybe: true, previousGroup: 0 });
     const { bench, groups } = propose(10, [maybe, ...many(2, 9), player(11), player(12)]);
     expect(groups.flat()).not.toContain(1);
     expect(groups.map((g) => g.length)).toEqual([5, 5]);
@@ -118,7 +121,7 @@ describe('places', () => {
   });
 
   it('remplit les premiers groupes plutôt que de disperser un petit effectif', () => {
-    const few = [...many(1, 2, 'tank', WARRIOR), ...many(3, 4, 'healer', PRIEST), ...many(7, 3)];
+    const few = [...many(1, 2, TANK), ...many(3, 4, HEALER), ...many(7, 3)];
     const rules = rulesFor(20);
     expect(propose(20, few, { rules }).groups.map((g) => g.length > 0)).toEqual([
       true,
@@ -127,10 +130,6 @@ describe('places', () => {
       false,
     ]);
   });
-
-  it('place un joueur dont le personnage est inconnu', () => {
-    expect(propose(5, [player(1, 'tank', null)]).groups).toEqual([[1]]);
-  });
 });
 
 describe('nombre conseillé', () => {
@@ -138,7 +137,7 @@ describe('nombre conseillé', () => {
   const rules = { ...NO_RULES, counts };
 
   it('passe les tanks et soigneurs qui manquent avant les DPS, ceux en trop après', () => {
-    const players = [...many(1, 3), ...many(4, 2, 'tank'), ...many(6, 3, 'healer'), player(9)];
+    const players = [...many(1, 3), ...many(4, 2, TANK), ...many(6, 3, HEALER), player(9)];
     const { bench, groups } = propose(5, players, { rules });
     expect(groups[0]?.toSorted()).toEqual([1, 2, 3, 4, 6]);
     expect(bench).toEqual([7, 9, 5, 8]);
@@ -147,7 +146,7 @@ describe('nombre conseillé', () => {
   it('compte ceux qui ont déjà une place', () => {
     const roster = empty(5);
     roster.groups[0] = { name: 'Groupe 1', signupIds: [1] };
-    const players = [player(1, 'tank', WARRIOR), player(2, 'tank', WARRIOR), ...many(3, 4)];
+    const players = [player(1, TANK), player(2, TANK), ...many(3, 4)];
     expect(propose(5, players, { roster, rules }).bench).toEqual([2]);
   });
 });
@@ -159,10 +158,10 @@ describe('règles par défaut', () => {
   it('donne à chaque tank un paladin et un démoniste, et sépare tanks et soigneurs', () => {
     const { groups } = byDefault(20, [
       ...many(1, 10),
-      ...many(11, 2, 'tank', WARRIOR),
-      ...many(13, 4, 'healer', PRIEST),
-      ...many(17, 2, 'melee', CLASS.paladin),
-      ...many(19, 2, 'ranged', CLASS.warlock),
+      ...many(11, 2, TANK),
+      ...many(13, 4, HEALER),
+      ...many(17, 2, 'paladin-retribution'),
+      ...many(19, 2, 'warlock-destruction'),
     ]);
     const withTank = groups.filter((g) => g.includes(11) || g.includes(12));
     expect(withTank).toHaveLength(2);
@@ -178,30 +177,29 @@ describe('règles par défaut', () => {
   it('met les chamans près des soigneurs', () => {
     const { groups } = byDefault(10, [
       ...many(1, 6),
-      ...many(7, 2, 'healer', PRIEST),
-      ...many(9, 2, 'ranged', CLASS.shaman),
+      ...many(7, 2, HEALER),
+      ...many(9, 2, 'shaman-elemental'),
     ]);
     expect(new Set([groupOf(groups, 7), groupOf(groups, 8)]).size).toBe(2);
     expect(new Set([groupOf(groups, 9), groupOf(groups, 10)]).size).toBe(2);
   });
 
   it('met un prêtre Ombre, et lui seul, près d’un tank', () => {
-    const tank = player(7, 'tank', WARRIOR, { previousGroup: 1 });
-    const joinsTank = (spec: Player['spec']) => {
-      const priest = player(1, 'ranged', PRIEST, { spec });
-      return groupOf(byDefault(10, [priest, ...many(2, 5), tank]).groups, 1) === 1;
-    };
+    const tank = player(7, TANK, { previousGroup: 1 });
+    const joinsTank = (spec: SpecId) =>
+      groupOf(byDefault(10, [player(1, spec), ...many(2, 5), tank]).groups, 1) === 1;
     expect(joinsTank('priest-shadow')).toBe(true);
-    expect(joinsTank(null)).toBe(false);
+    expect(joinsTank('priest-discipline')).toBe(false);
   });
 
   it('met la mêlée près d’un chasseur, quelle que soit la classe', () => {
-    const others = [...many(2, 5), player(7, 'ranged', CLASS.hunter, { previousGroup: 1 })];
-    const joinsHunter = (role: Role) =>
-      groupOf(byDefault(10, [player(1, role, DRUID), ...others]).groups, 1) === 1;
-    expect(joinsHunter('melee')).toBe(true);
-    expect(joinsHunter('ranged')).toBe(false);
-    expect(joinsHunter('healer')).toBe(false);
+    const others = [...many(2, 5), player(7, 'hunter-survival', { previousGroup: 1 })];
+    const joinsHunter = (spec: SpecId) =>
+      groupOf(byDefault(10, [player(1, spec), ...others]).groups, 1) === 1;
+    expect(joinsHunter('druid-feral-melee')).toBe(true);
+    expect(joinsHunter('rogue-combat')).toBe(true);
+    expect(joinsHunter('druid-balance')).toBe(false);
+    expect(joinsHunter('druid-restoration')).toBe(false);
   });
 
   it('adaptent les nombres conseillés à la taille du raid', () => {
@@ -232,13 +230,9 @@ describe('règles par défaut', () => {
 describe('règles données', () => {
   it('suit des règles qu’il ne connaît pas ; contraires, le plus grand total l’emporte', () => {
     // Les deux premiers veulent le même voisin, mais doivent se séparer.
-    const pair = { classIds: [WARRIOR] };
+    const pair: Profile = { specs: ['warrior-fury'] };
     const near = { classIds: [CLASS.hunter] };
-    const players = [
-      ...many(1, 2, 'melee', WARRIOR),
-      player(3, 'ranged', CLASS.hunter),
-      ...many(4, 7),
-    ];
+    const players = [...many(1, 2, 'warrior-fury'), player(3, 'hunter-survival'), ...many(4, 7)];
     const together = (apart: number, close: number) => {
       const spread = { pair: { who: pair, weight: apart } };
       const rules = { ...NO_RULES, spread, together: { pair: { who: pair, near, weight: close } } };
@@ -251,11 +245,7 @@ describe('règles données', () => {
 
   it('donne toujours le même résultat', () => {
     const players = Array.from({ length: 40 }, (_, i) =>
-      player(
-        i + 1,
-        i % 9 === 0 ? 'tank' : i % 4 === 0 ? 'healer' : 'ranged',
-        [1, 2, 3, 5, 7, 9][i % 6],
-      ),
+      player(i + 1, SPEC_IDS[(i * 5) % SPEC_IDS.length]),
     );
     const rules = rulesFor(40);
     expect(propose(40, players, { rules })).toEqual(propose(40, players, { rules }));

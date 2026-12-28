@@ -1,7 +1,7 @@
-import type { RosterProposal } from '@frp/shared';
+import { type RosterProposal, SPECS } from '@frp/shared';
 import { and, desc, eq, isNotNull, lt, ne, or } from 'drizzle-orm';
 import type { DbOrTx } from '../db/index.ts';
-import { characters, groupMembers, groups, raids, signups } from '../db/schema.ts';
+import { groupMembers, groups, raids, signups } from '../db/schema.ts';
 import { findManagedRaid, type RaidRow, raidsSeenBy } from './access.ts';
 import { compose, type Player } from './compose.ts';
 import { getRoster } from './queries.ts';
@@ -13,22 +13,19 @@ export function proposeRoster(db: DbOrTx, raidId: string, userId: number): Roste
   const previous = findPrevious(db, raid, userId);
   const previousPlaces = previous ? listPlaces(db, previous.id) : [];
   const players = db
-    .select({ signup: signups, classId: characters.classId })
+    .select()
     .from(signups)
-    .leftJoin(characters, eq(characters.id, signups.characterId))
     .where(and(eq(signups.raidId, raidId), ne(signups.attendance, 'absent')))
     .orderBy(signups.id)
     .all()
-    .map(({ signup, classId }): Player => {
+    .map(({ id, userId, spec, attendance }): Player => {
       const place = previousPlaces.find(
-        (p) => p.userId === signup.userId && p.role === signup.role,
+        (p) => p.userId === userId && SPECS[p.spec].role === SPECS[spec].role,
       );
       return {
-        signupId: signup.id,
-        role: signup.role,
-        classId,
-        spec: signup.spec,
-        maybe: signup.attendance === 'maybe',
+        signupId: id,
+        spec,
+        maybe: attendance === 'maybe',
         previousGroup: place?.group ?? null,
       };
     });
@@ -66,7 +63,7 @@ function findPrevious(db: DbOrTx, raid: RaidRow, userId: number): RaidRow | unde
 
 const listPlaces = (db: DbOrTx, raidId: string) =>
   db
-    .select({ userId: signups.userId, role: signups.role, group: groups.position })
+    .select({ userId: signups.userId, spec: signups.spec, group: groups.position })
     .from(groupMembers)
     .innerJoin(groups, eq(groups.id, groupMembers.groupId))
     .innerJoin(signups, eq(signups.id, groupMembers.signupId))

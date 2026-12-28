@@ -1,4 +1,4 @@
-import type { Attendance, RaidDetail, Role, Roster, Signup } from '@frp/shared';
+import type { Attendance, RaidDetail, Role, Roster, Signup, SpecId } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
 import {
   canComplete,
@@ -20,6 +20,13 @@ const roster: Roster = {
   bench: [4],
 };
 
+const SPEC_OF: Record<Role, SpecId> = {
+  tank: 'warrior-protection',
+  healer: 'priest-holy',
+  melee: 'warrior-fury',
+  ranged: 'mage-frost',
+};
+
 function signup(id: number, role: Role = 'melee', attendance: Attendance = 'present'): Signup {
   return {
     id,
@@ -36,7 +43,7 @@ function signup(id: number, role: Role = 'melee', attendance: Attendance = 'pres
       rulesetName: null,
       guild: null,
     },
-    spec: null,
+    spec: SPEC_OF[role],
     role,
     attendance,
     comment: '',

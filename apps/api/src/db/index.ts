@@ -9,7 +9,7 @@ import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import { backupBeforeMigration, backupDirOf } from './backup.ts';
 import * as schema from './schema.ts';
 
-const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+export const MIGRATIONS = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 /** Nombre de migrations déjà appliquées ; 0 pour une base neuve. */
 function appliedMigrations(sqlite: Database.Database): number {
@@ -23,7 +23,7 @@ function appliedMigrations(sqlite: Database.Database): number {
  * Ouvre la base et applique les migrations, après une copie si elle contient déjà des données.
  * `:memory:` convient aux tests.
  */
-export function openDb(path: string) {
+export function openDb(path: string, migrationsFolder = MIGRATIONS) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const sqlite = new Database(path);
   sqlite.pragma('journal_mode = WAL');

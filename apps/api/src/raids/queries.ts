@@ -5,6 +5,7 @@ import {
   type RaidSummary,
   type Roster,
   raidWeekStart,
+  SPECS,
 } from '@frp/shared';
 import { and, count, eq, gt, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { displayName } from '../auth/sessions.ts';
@@ -31,14 +32,14 @@ const nobody = (): RoleCounts => ({ tank: 0, healer: 0, melee: 0, ranged: 0 });
 function presentByRole(db: DbOrTx, raidIds: string[]): Map<string, RoleCounts> {
   const counts = new Map(raidIds.map((id) => [id, nobody()]));
   const rows = db
-    .select({ raidId: signups.raidId, role: signups.role, total: count() })
+    .select({ raidId: signups.raidId, spec: signups.spec, total: count() })
     .from(signups)
     .where(and(inArray(signups.raidId, raidIds), eq(signups.attendance, 'present')))
-    .groupBy(signups.raidId, signups.role)
+    .groupBy(signups.raidId, signups.spec)
     .all();
-  for (const { raidId, role, total } of rows) {
+  for (const { raidId, spec, total } of rows) {
     const raid = counts.get(raidId);
-    if (raid) raid[role] = total;
+    if (raid) raid[SPECS[spec].role] += total;
   }
   return counts;
 }
@@ -143,7 +144,7 @@ function listSignups(
       character: character && toCharacterDto(character, guild),
       sheetVisible: character !== null && (isManager || canView(character)),
       spec: signup.spec,
-      role: signup.role,
+      role: SPECS[signup.spec].role,
       attendance: signup.attendance,
       comment: signup.comment,
       updatedAt: signup.updatedAt.toISOString(),

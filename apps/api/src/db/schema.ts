@@ -4,7 +4,6 @@ import type {
   InstanceId,
   Profession,
   RaidStatus,
-  Role,
   SpecId,
   Specialization,
 } from '@frp/shared';
@@ -137,10 +136,7 @@ export const signups = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     characterId: integer('character_id').references(() => characters.id, { onDelete: 'set null' }),
-    /** null pour une inscription d'avant ce choix. */
-    spec: text('spec').$type<SpecId>(),
-    /** Celui de `spec`, enregistré pour compter en SQL et pour les anciennes inscriptions. */
-    role: text('role').$type<Role>().notNull(),
+    spec: text('spec').$type<SpecId>().notNull(),
     attendance: text('attendance').$type<Attendance>().notNull(),
     comment: text('comment').notNull().default(''),
     updatedAt: timestamp('updated_at').notNull(),

@@ -1,15 +1,27 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { backupDb, purgeBackups } from '../src/db/backup.ts';
-import { openDb } from '../src/db/index.ts';
+import { MIGRATIONS, openDb } from '../src/db/index.ts';
 import { character, fakeBlizzard, setup } from './helpers.ts';
 
 function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), 'frp-'));
   onTestFinished(() => rmSync(dir, { recursive: true }));
   return dir;
+}
+
+/** Copie dans `folder` les migrations de l'app, suivies d'une nouvelle. */
+function withNewMigration(folder: string) {
+  cpSync(MIGRATIONS, folder, { recursive: true });
+  const journalPath = join(folder, 'meta/_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const last = journal.entries.at(-1);
+  journal.entries.push({ ...last, idx: last.idx + 1, when: last.when + 1, tag: 'nouvelle' });
+  writeFileSync(journalPath, JSON.stringify(journal));
+  writeFileSync(join(folder, 'nouvelle.sql'), 'create table nouvelle (id integer);');
+  return folder;
 }
 
 it('garde une copie lisible par jour, sur sept jours', async () => {
@@ -49,20 +61,9 @@ it('copie une base existante avant de la migrer, et efface cette copie comme les
   openDb(path).$client.close();
   expect(readdirSync(dir)).not.toContain('backups');
 
-  // Comme si la dernière migration venait d'être livrée.
-  const db = openDb(path);
-  const journal = '__drizzle_migrations';
-  const rank = db.$client.prepare(`select count(*) from ${journal}`).pluck().get();
-  db.$client.exec(
-    `delete from ${journal} where created_at = (select max(created_at) from ${journal})`,
-  );
-  db.$client.close();
-  // La rejouer échoue ou non selon son contenu : seule compte la copie faite avant.
-  try {
-    openDb(path).$client.close();
-  } catch {}
+  openDb(path, withNewMigration(join(dir, 'drizzle'))).$client.close();
   expect(readdirSync(backups)).toEqual([
-    expect.stringMatching(new RegExp(`^app-\\d{4}-\\d{2}-\\d{2}-avant-migration-${rank}\\.db$`)),
+    expect.stringMatching(/^app-\d{4}-\d{2}-\d{2}-avant-migration-\d+\.db$/),
   ]);
   purgeBackups(backups, new Date(Date.now() + 7 * 86_400_000));
   expect(readdirSync(backups)).toEqual([]);

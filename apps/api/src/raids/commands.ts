@@ -106,12 +106,11 @@ export function saveSignup(db: Db, raidId: string, userId: number, input: Signup
       .where(and(eq(characters.id, input.characterId), eq(characters.userId, userId)))
       .get();
     if (!owned) throw badRequest('unknown_character', "Ce personnage n'est pas sur ton compte");
-    const { classId, role } = SPECS[input.spec];
-    if (classId !== owned.classId) {
+    if (SPECS[input.spec].classId !== owned.classId) {
       throw badRequest('invalid_spec', "Cette spécialisation n'est pas de la classe du personnage");
     }
 
-    const values = { ...input, role, updatedAt: now };
+    const values = { ...input, updatedAt: now };
     const { id } = tx
       .insert(signups)
       .values({ raidId, userId, ...values })

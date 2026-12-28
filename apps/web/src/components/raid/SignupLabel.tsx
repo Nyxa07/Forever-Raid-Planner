@@ -17,7 +17,7 @@ function details({ playerName, character, spec }: Signup): string {
   const parts = [
     playerName,
     character && `${character.className} ${character.level}`,
-    spec && specName(spec),
+    specName(spec),
   ];
   return parts.filter(Boolean).join(' · ');
 }

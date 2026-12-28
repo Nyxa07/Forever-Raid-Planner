@@ -10,8 +10,8 @@ interface Spec {
 
 /**
  * Spécialisations proposées à l'inscription ; chacune donne son rôle. Combat farouche est la seule à en
- * permettre deux, d'où deux choix. Chaque inscription enregistre la clé et le rôle : ne jamais retirer ni
- * renommer une clé, et corriger aussi `signups.role` par une migration si un rôle change ici.
+ * permettre deux, d'où deux choix. Les inscriptions enregistrent la clé : la retirer ou la renommer demande
+ * une migration.
  */
 export const SPECS = {
   'warrior-arms': { classId: 1, treeId: 26, name: 'Armes', role: 'melee' },

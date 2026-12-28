@@ -59,8 +59,7 @@ raid ; `PUT` la crée ou la remplace. Le personnage doit appartenir au joueur (4
 `unknown_character`), et la spécialisation (`spec`) à la classe du personnage (400 `invalid_spec`).
 C'est elle qui donne le rôle : tank, soin, DPS mêlée ou DPS distance (`SPECS`, dans `packages/shared`).
 Les inscrits, leurs spécialisations et commentaires sont visibles par tous ceux qui voient le raid.
-`character` vaut null si ses données Blizzard ont été purgées, `spec` pour une inscription d'avant ce
-choix.
+`character` vaut null si ses données Blizzard ont été purgées.
 
 **Groupes.** Un raid a `raidSize` places et, dès sa création, un groupe par tranche de 5, comme en jeu.
 Changer `raidSize` ajoute ou retire les derniers groupes, dont les joueurs redeviennent à placer. Un
@@ -77,9 +76,9 @@ placé se retire ou passe absent, ce qui libère sa place. Une version périmée
 à `PUT roster`. Ceux qui sont déjà dans un groupe y restent. Un inscrit retrouve le groupe où il tenait
 le même rôle dans le dernier raid publié, non annulé, de même `instance` (sauf `other`) et de même
 guilde, avant celui-ci (`previousStartsAt`), si le gestionnaire peut voir ce raid. Les autres sont
-placés par les règles de `raids/rules.ts`, d'après leur rôle, leur classe et leur spécialisation. Les
-présents passent avant les « peut-être » et, parmi chacun, les joueurs à placer avant les remplaçants ;
-le surplus devient remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
+placés par les règles de `raids/rules.ts`, d'après leur spécialisation. Les présents passent avant les
+« peut-être » et, parmi chacun, les joueurs à placer avant les remplaçants ; le surplus devient
+remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.

@@ -1,14 +1,11 @@
-import { GROUP_SIZE, type Role, type Roster, type SpecId } from '@frp/shared';
+import { GROUP_SIZE, type Role, type Roster, SPECS, type SpecId } from '@frp/shared';
 import type { Profile, Rules } from './rules.ts';
 
 /** Inscrit disponible, tel que le voient les règles. */
 export interface Player {
   signupId: number;
-  role: Role;
-  /** null si les données de son personnage ont expiré. */
-  classId: number | null;
-  /** null pour une inscription d'avant ce choix. */
-  spec: SpecId | null;
+  /** Donne aussi son rôle et sa classe. */
+  spec: SpecId;
   /** « Peut-être » : placé après tous les présents. */
   maybe: boolean;
   /** Rang du groupe où il tenait déjà ce rôle la dernière fois. */
@@ -98,9 +95,9 @@ export function compose(
 /** Les rôles qui manquent d'abord, ceux en trop à la fin ; à égalité, dans l'ordre donné. */
 function byNeed(players: Player[], inRaid: Player[], counts: Rules['counts']): Player[] {
   const taken: Record<Role, number> = { tank: 0, healer: 0, melee: 0, ranged: 0 };
-  for (const { role } of inRaid) taken[role]++;
+  for (const { spec } of inRaid) taken[SPECS[spec].role]++;
   const ranked = players.map((player) => {
-    const { role } = player;
+    const { role } = SPECS[player.spec];
     const rank = taken[role]++;
     const { min, max } = counts[role] ?? { min: 0, max: Number.POSITIVE_INFINITY };
     return { player, turn: rank < min ? 0 : rank < max ? 1 : 2 };
@@ -108,10 +105,10 @@ function byNeed(players: Player[], inRaid: Player[], counts: Rules['counts']): P
   return ranked.toSorted((a, b) => a.turn - b.turn).map(({ player }) => player);
 }
 
-const matches = ({ role, classIds, specs }: Profile, player: Player) =>
-  (!role || player.role === role) &&
-  (!classIds || (player.classId !== null && classIds.includes(player.classId))) &&
-  (!specs || (player.spec !== null && specs.includes(player.spec)));
+const matches = ({ role, classIds, specs }: Profile, { spec }: Player) =>
+  (!role || SPECS[spec].role === role) &&
+  (!classIds || classIds.includes(SPECS[spec].classId)) &&
+  (!specs || specs.includes(spec));
 
 /** Respect des règles par un groupe ; celui d'une répartition est la somme de ses groupes. */
 function score(members: Player[], { spread, together }: Rules): number {

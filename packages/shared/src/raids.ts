@@ -40,8 +40,8 @@ export const signupSchema = z.object({
   character: characterSchema.nullable(),
   /** Vrai si l'utilisateur peut ouvrir la fiche de ce personnage. */
   sheetVisible: z.boolean(),
-  /** null pour une inscription d'avant ce choix : seul le rôle en est connu. */
-  spec: z.enum(SPEC_IDS).nullable(),
+  spec: z.enum(SPEC_IDS),
+  /** Celui que donne `spec`. */
   role: z.enum(ROLES),
   attendance: z.enum(ATTENDANCES),
   comment: z.string(),
