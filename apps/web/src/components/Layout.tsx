@@ -27,7 +27,16 @@ export function Layout() {
       </main>
       {session.data?.expired && <SessionExpired />}
       <footer className="border-t border-line py-4 text-xs text-muted">
-        Données de jeu fournies par Blizzard Entertainment. Projet de fans, non affilié à Blizzard.
+        Données de jeu fournies par Blizzard Entertainment et complétées par{' '}
+        <a
+          href="https://wowsims.com/forever/"
+          target="_blank"
+          rel="noopener"
+          className="underline hover:text-text"
+        >
+          WoWSims
+        </a>
+        . Projet de fans, non affilié à Blizzard.
       </footer>
       <ScrollRestoration />
     </div>
