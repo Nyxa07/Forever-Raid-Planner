@@ -21,6 +21,7 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `PUT /api/raids/:id/signup`              | connecté                  | `SignupInput` → `RaidDetail`                 |
 | `DELETE /api/raids/:id/signup`           | connecté                  | → `RaidDetail`, ou 204 si l'accès est perdu  |
 | `PUT /api/raids/:id/roster`              | gestionnaire              | `RosterInput` → `RaidDetail`                 |
+| `GET /api/raids/:id/roster/proposal`     | gestionnaire              | → `RosterProposal`, sans rien enregistrer    |
 | `PUT /api/raids/:id/publication`         | gestionnaire              | `{ published }` → `RaidDetail`               |
 | `PUT /api/raids/:id/managers/:userId`    | propriétaire              | → `RaidDetail`                               |
 | `DELETE /api/raids/:id/managers/:userId` | propriétaire, ou soi-même | → `RaidDetail`, ou 204 si l'accès est perdu  |
@@ -68,6 +69,15 @@ groupes, donne 400 `invalid_roster`. L'ordre est conservé.
 **Concurrence.** Chaque changement de la répartition incrémente `version`, y compris quand un joueur
 placé se retire ou passe absent, ce qui libère sa place. Une version périmée donne 409
 `stale_roster`.
+
+**Proposition.** `GET roster/proposal` complète la répartition enregistrée ; la garder, c'est l'envoyer
+à `PUT roster`. Ceux qui sont déjà dans un groupe y restent. Un inscrit retrouve le groupe où il tenait
+le même rôle dans le dernier raid publié, non annulé, de même `instance` (sauf `other`) et de même
+guilde, avant celui-ci (`previousStartsAt`), si le gestionnaire peut voir ce raid. Les autres sont
+placés par les règles de `raids/rules.ts`, d'après leur rôle, leur classe et leurs spécialisations ; le
+rôle choisi prime. Les « peut-être » passent après les présents, les remplaçants après les joueurs à
+placer, et le surplus devient remplaçant. Le calcul est sans hasard : redemander donne la même
+proposition.
 
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.

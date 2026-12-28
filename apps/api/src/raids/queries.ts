@@ -148,7 +148,7 @@ function listSignups(
     }));
 }
 
-function getRoster(db: DbOrTx, raidId: string): Roster {
+export function getRoster(db: DbOrTx, raidId: string): Roster {
   const members = db
     .select({ signupId: groupMembers.signupId, groupId: groupMembers.groupId })
     .from(groupMembers)

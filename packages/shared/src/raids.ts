@@ -64,6 +64,13 @@ export type Roster = z.infer<typeof rosterSchema>;
 export const rosterInputSchema = rosterSchema.extend({ version: z.number().int() });
 export type RosterInput = z.infer<typeof rosterInputSchema>;
 
+/** Répartition proposée, jamais enregistrée : la garder, c'est l'envoyer comme `RosterInput`. */
+export const rosterProposalSchema = rosterInputSchema.extend({
+  /** Date du raid dont des joueurs retrouvent leur groupe ; null si aucun n'est dans ce cas. */
+  previousStartsAt: z.iso.datetime().nullable(),
+});
+export type RosterProposal = z.infer<typeof rosterProposalSchema>;
+
 export const publicationInputSchema = z.object({ published: z.boolean() });
 
 export const roleCountsSchema = z.object({

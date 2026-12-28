@@ -5,6 +5,7 @@ import {
   raidPatchSchema,
   raidSummarySchema,
   rosterInputSchema,
+  rosterProposalSchema,
   signupInputSchema,
 } from '@frp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -22,6 +23,7 @@ import {
   updateRaid,
   withdrawSignup,
 } from './commands.ts';
+import { proposeRoster } from './proposal.ts';
 import { getRaid, listRaids } from './queries.ts';
 
 const raidParams = z.object({ id: z.string() });
@@ -96,6 +98,12 @@ export function raidRoutes(app: App, { db, now }: Deps) {
       saveRoster(db, req.params.id, currentUser(req).id, req.body);
       return detail(req, req.params.id);
     },
+  );
+
+  app.get(
+    '/api/raids/:id/roster/proposal',
+    { schema: { params: raidParams, response: { 200: rosterProposalSchema } } },
+    async (req) => proposeRoster(db, req.params.id, currentUser(req).id),
   );
 
   app.put(

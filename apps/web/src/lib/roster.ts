@@ -52,6 +52,14 @@ export function unplacedSignups(roster: Roster, signups: Signup[]): Signup[] {
   );
 }
 
+/** Vrai s'il reste quelqu'un à placer, ou une place qu'un remplaçant peut prendre. */
+export function canComplete(roster: Roster, { signups, raidSize }: RaidDetail): boolean {
+  const seated = roster.groups.reduce((total, group) => total + group.signupIds.length, 0);
+  return (
+    unplacedSignups(roster, signups).length > 0 || (roster.bench.length > 0 && seated < raidSize)
+  );
+}
+
 export function countByRole(signups: Signup[]): RaidDetail['presentByRole'] {
   const count = (role: Role) => signups.filter((signup) => signup.role === role).length;
   return { tank: count('tank'), healer: count('healer'), dps: count('dps') };

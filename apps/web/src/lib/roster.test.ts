@@ -1,6 +1,7 @@
-import type { Attendance, Role, Roster, Signup } from '@frp/shared';
+import type { Attendance, RaidDetail, Role, Roster, Signup } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  canComplete,
   countByRole,
   inviteList,
   membersOf,
@@ -88,6 +89,15 @@ describe('inscrits', () => {
   it('ne propose pas de placer un absent', () => {
     const signups = [signup(8, 'dps', 'absent'), signup(9, 'dps', 'maybe')];
     expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9]);
+  });
+
+  it('se complète tant qu’il reste un joueur à placer, ou une place pour un remplaçant', () => {
+    const raid = (raidSize: number, ...ids: number[]) =>
+      ({ raidSize, signups: ids.map((id) => signup(id)) }) as RaidDetail;
+    expect(canComplete(roster, raid(3, 1, 2, 3, 4, 9))).toBe(true);
+    expect(canComplete(roster, raid(3, 1, 2, 3, 4))).toBe(false);
+    expect(canComplete(roster, raid(5, 1, 2, 3, 4))).toBe(true);
+    expect(canComplete({ ...roster, bench: [] }, raid(5, 1, 2, 3))).toBe(false);
   });
 
   it('range par rôle les joueurs à placer', () => {

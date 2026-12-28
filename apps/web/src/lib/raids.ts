@@ -4,6 +4,7 @@ import type {
   RaidPatch,
   RaidSummary,
   RosterInput,
+  RosterProposal,
   SignupInput,
 } from '@frp/shared';
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,13 +38,17 @@ const write = <T = RaidDetail>(
 /** Se retirer d'un raid peut en coûter l'accès : il n'y a alors plus de fiche à rendre. */
 type RaidIfVisible = RaidDetail | undefined;
 
-/** Écritures sur un raid ; chacune renvoie la fiche à jour, si elle reste visible. */
+/**
+ * Actions sur un raid. Chaque écriture renvoie la fiche à jour, si elle reste visible ; proposer des
+ * groupes n'écrit rien.
+ */
 export const raidApi = {
   create: (input: RaidInput) => write('', 'POST', input),
   update: (id: string, patch: RaidPatch) => write(`/${id}`, 'PATCH', patch),
   signUp: (id: string, input: SignupInput) => write(`/${id}/signup`, 'PUT', input),
   withdraw: (id: string) => write<RaidIfVisible>(`/${id}/signup`, 'DELETE'),
   saveRoster: (id: string, roster: RosterInput) => write(`/${id}/roster`, 'PUT', roster),
+  proposeRoster: (id: string) => api<RosterProposal>(`/raids/${id}/roster/proposal`),
   publish: (id: string, published: boolean) => write(`/${id}/publication`, 'PUT', { published }),
   addManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'PUT'),
   removeManager: (id: string, userId: number) =>

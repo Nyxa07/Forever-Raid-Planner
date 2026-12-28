@@ -261,28 +261,63 @@ const SLOTS: [slot: string, slotName: string, item: string][] = [
   ['TABARD', 'Tabard', 'Tabard de guilde'],
 ];
 
-/** Spécialisations de chaque classe, dans l'ordre des arbres du jeu. */
-const TREES: Record<number, [string, string, string]> = {
-  1: ['Armes', 'Fureur', 'Protection'],
-  2: ['Sacré', 'Protection', 'Vindicte'],
-  3: ['Maîtrise des bêtes', 'Précision', 'Survie'],
-  4: ['Assassinat', 'Combat', 'Finesse'],
-  5: ['Discipline', 'Sacré', 'Ombre'],
-  7: ['Élémentaire', 'Amélioration', 'Restauration'],
-  8: ['Arcanes', 'Feu', 'Givre'],
-  9: ['Affliction', 'Démonologie', 'Destruction'],
-  11: ['Équilibre', 'Combat farouche', 'Restauration'],
+type Tree = [id: number, name: string];
+/** Arbres de talents de chaque classe, avec leurs vrais identifiants : les règles des groupes les lisent. */
+const TREES: Record<number, [Tree, Tree, Tree]> = {
+  1: [
+    [26, 'Armes'],
+    [256, 'Fureur'],
+    [257, 'Protection'],
+  ],
+  2: [
+    [594, 'Sacré'],
+    [267, 'Protection'],
+    [184, 'Vindicte'],
+  ],
+  3: [
+    [50, 'Maîtrise des bêtes'],
+    [163, 'Précision'],
+    [51, 'Survie'],
+  ],
+  4: [
+    [253, 'Assassinat'],
+    [38, 'Combat'],
+    [39, 'Finesse'],
+  ],
+  5: [
+    [613, 'Discipline'],
+    [56, 'Sacré'],
+    [78, "Magie de l'ombre"],
+  ],
+  7: [
+    [375, 'Combat élémentaire'],
+    [373, 'Amélioration'],
+    [374, 'Restauration'],
+  ],
+  8: [
+    [237, 'Arcane'],
+    [8, 'Feu'],
+    [6, 'Givre'],
+  ],
+  9: [
+    [355, 'Affliction'],
+    [354, 'Démonologie'],
+    [593, 'Destruction'],
+  ],
+  11: [
+    [574, 'Equilibre'],
+    [134, 'Combat farouche'],
+    [573, 'Restauration'],
+  ],
 };
 const PROFESSIONS = ['Forge', 'Alchimie', 'Couture', 'Minage', 'Herboristerie', 'Enchantement'];
 
 /** Fiche tirée de l'identifiant du personnage : variée, mais toujours la même pour chacun. */
 export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardSheet {
-  const trees = TREES[classId] ?? ['?', '?', '?'];
-  const tree = (index: number, points: number) => ({
-    id: classId * 10 + (index % 3),
-    name: trees[index % 3] ?? '?',
-    points,
-  });
+  const tree = (index: number, points: number) => {
+    const [id, name] = TREES[classId]?.[index % 3] ?? [0, '?'];
+    return { id, name, points };
+  };
   const specialization = (isActive: boolean, main: number) => ({
     isActive,
     trees: [
