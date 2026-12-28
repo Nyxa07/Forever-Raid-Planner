@@ -65,8 +65,9 @@ export const characters = sqliteTable(
 );
 
 /**
- * Équipement, spécialisations et métiers d'un personnage. Changer la forme d'une de ces colonnes
- * demande une migration qui vide la table : tout sera relu.
+ * Équipement, spécialisations et métiers d'un personnage. Changer la forme d'une de ces colonnes, ou
+ * ce que l'app y lit, demande une migration qui vide la table et remet `guilds.synced_at` à NULL : tout
+ * sera relu.
  */
 export const sheets = sqliteTable('sheets', {
   characterId: integer('character_id')

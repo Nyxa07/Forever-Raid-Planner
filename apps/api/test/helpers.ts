@@ -1,4 +1,4 @@
-import type { RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
+import type { ItemDetails, RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
 import { buildApp } from '../src/app.ts';
 import type { BlizzardCharacter, BlizzardClient, BlizzardSheet } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
@@ -24,6 +24,19 @@ export function character(id: number, over: Partial<BlizzardCharacter> = {}): Bl
 export const VEILLEURS = { id: 5, name: 'Veilleurs', slug: 'veilleurs' };
 export const RIVAUX = { id: 6, name: 'Rivaux', slug: 'rivaux' };
 
+/** Ce que devient une pièce dont Blizzard ne dit rien. */
+export const NO_DETAILS: ItemDetails = {
+  restrictions: [],
+  position: null,
+  type: null,
+  weapon: null,
+  armor: null,
+  stats: [],
+  effects: [],
+  set: null,
+  requirements: [],
+};
+
 /** Fiche dont chaque pièce est « EMPLACEMENT:identifiant d'objet ». */
 export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): BlizzardSheet => ({
   equipment: pieces.map((piece) => {
@@ -36,6 +49,7 @@ export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): Bliz
       quality: 'RARE',
       itemLevel: null,
       enchantments: [],
+      details: NO_DETAILS,
     };
   }),
   specializations: [],

@@ -15,6 +15,13 @@
       "when": 1798468663908,
       "tag": "0001_niveaux_objets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798472168415,
+      "tag": "0002_statistiques_pieces",
+      "breakpoints": true
     }
   ]
 }

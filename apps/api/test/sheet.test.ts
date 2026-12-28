@@ -6,6 +6,7 @@ import { characters } from '../src/db/schema.ts';
 import {
   character,
   fakeBlizzard,
+  NO_DETAILS,
   type Player,
   RIVAUX,
   raidInput,
@@ -69,6 +70,16 @@ describe("fiche d'un personnage", () => {
       professions,
       lastPlayedAt: '2027-01-09T23:00:00.000Z',
     });
+  });
+
+  it('donne les détails de chaque pièce, que la page de guilde ne reçoit pas', async () => {
+    const { bnet, me, read } = await setupSheets();
+    const worn = sheet(['HEAD:60']);
+    const details = { ...NO_DETAILS, stats: [{ text: '+18 Force', isBonus: false }] };
+    for (const piece of worn.equipment) piece.details = details;
+    bnet.sheet = async () => worn;
+    expect((await read(me, 1)).equipment.items[0]?.details).toEqual(details);
+    expect((await me.call('GET', '/api/guilds')).body).not.toContain('Force');
   });
 
   it('dit à son joueur, pour s’inscrire, la spécialisation jouée en dernier', async () => {

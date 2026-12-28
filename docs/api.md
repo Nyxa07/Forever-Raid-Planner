@@ -97,3 +97,9 @@ que son niveau ou son icône manque.
 légendaires parmi elles. Un niveau vient de Blizzard ou, pour les objets qu'il ne publie pas, de WoWSims,
 dont les données sont relues chaque jour ; en cas de panne, les derniers niveaux connus restent. Un objet
 qu'aucun des deux ne connaît manque à la moyenne : `knownItemLevels` est alors inférieur à `countedItems`.
+
+**Détails d'une pièce.** `details` reprend, sur la fiche seulement, ce que dit l'infobulle du jeu :
+restrictions, emplacement et type, arme, armure, statistiques, effets, ensemble, classes et niveau requis.
+Ce sont les textes de Blizzard, déjà en français et affichables tels quels, lus avec l'équipement sans
+requête de plus. Ce qu'il ne donne pas vaut null ou une liste vide, et ne s'affiche pas. WoWSims ne le
+complète pas : il ignore les statistiques aléatoires de la pièce portée.

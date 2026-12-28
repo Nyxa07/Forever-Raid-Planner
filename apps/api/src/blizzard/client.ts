@@ -1,5 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { CLASSES, type Faction, type Profession, type Specialization } from '@frp/shared';
+import {
+  CLASSES,
+  type Faction,
+  type ItemDetails,
+  type Profession,
+  type Specialization,
+} from '@frp/shared';
 import { z } from 'zod';
 import { professionName } from './professions.ts';
 
@@ -58,6 +64,7 @@ export interface WornItem {
   /** Rarement donné ici : voir `item`. */
   itemLevel: number | null;
   enchantments: string[];
+  details: ItemDetails;
 }
 
 export interface BlizzardSheet {
@@ -139,6 +146,52 @@ const equipped = z.object({
   enchantments: z.array(z.object({ display_string: z.string().nullish() })).nullish(),
 });
 
+/** Un texte de Blizzard, déjà en français ; null s'il manque ou s'il est vide. */
+const text = z
+  .string()
+  .nullish()
+  .transform((value) => value?.trim() || null);
+const label = z
+  .object({ name: text })
+  .nullish()
+  .transform((value) => value?.name ?? null);
+const display = z
+  .object({ display_string: text })
+  .nullish()
+  .transform((value) => value?.display_string ?? null);
+
+/** Ce que l'infobulle du jeu dit d'une pièce portée. Tout peut y manquer. */
+const described = z.object({
+  binding: label,
+  unique_equipped: text,
+  limit_category: text,
+  inventory_type: label,
+  item_subclass: label,
+  is_subclass_hidden: z.boolean().nullish(),
+  weapon: z.object({ damage: display, attack_speed: display, dps: display }).nullish(),
+  armor: z.object({ display }).nullish(),
+  stats: z
+    .array(
+      z.object({
+        is_equip_bonus: z.boolean().nullish(),
+        display: z
+          .object({ display_string: text, color: z.object({ r: z.number() }).nullish() })
+          .nullish(),
+      }),
+    )
+    .nullish(),
+  spells: z.array(z.object({ description: text })).nullish(),
+  set: z
+    .object({
+      display_string: text,
+      effects: z
+        .array(z.object({ display_string: text, is_active: z.boolean().nullish() }))
+        .nullish(),
+    })
+    .nullish(),
+  requirements: z.object({ playable_classes: display, level: display }).nullish(),
+});
+
 const talents = z.object({
   specialization_groups: z
     .array(
@@ -198,7 +251,36 @@ function toCharacter(
   };
 }
 
-function toWornItem(i: z.infer<typeof equipped>): WornItem {
+const present = (texts: (string | null | undefined)[]) => texts.flatMap((value) => value ?? []);
+
+function toDetails(i: z.infer<typeof described>): ItemDetails {
+  const { weapon, set, requirements } = i;
+  return {
+    restrictions: present([i.binding, i.unique_equipped, i.limit_category]),
+    position: i.inventory_type,
+    type: i.is_subclass_hidden ? null : i.item_subclass,
+    weapon: weapon ? { damage: weapon.damage, speed: weapon.attack_speed, dps: weapon.dps } : null,
+    armor: i.armor?.display ?? null,
+    stats: (i.stats ?? []).flatMap(({ is_equip_bonus, display }) => {
+      if (!display?.display_string) return [];
+      // Vertes aussi en jeu, les résistances ne sont signalées que par cette couleur, sans rouge.
+      const isBonus = is_equip_bonus || display.color?.r === 0;
+      return { text: display.display_string, isBonus };
+    }),
+    effects: present((i.spells ?? []).map((spell) => spell.description)),
+    set: set?.display_string
+      ? {
+          name: set.display_string,
+          bonuses: (set.effects ?? []).flatMap(({ display_string, is_active }) =>
+            display_string ? [{ text: display_string, isActive: is_active ?? false }] : [],
+          ),
+        }
+      : null,
+    requirements: present([requirements?.playable_classes, requirements?.level]),
+  };
+}
+
+function toWornItem(i: z.infer<typeof equipped>, details: ItemDetails): WornItem {
   return {
     slot: i.slot.type,
     slotName: i.slot.name ?? i.slot.type,
@@ -209,6 +291,7 @@ function toWornItem(i: z.infer<typeof equipped>): WornItem {
     enchantments: (i.enchantments ?? []).flatMap(
       (e) => e.display_string?.replace(/^Enchanté\s*:\s*/, '') ?? [],
     ),
+    details,
   };
 }
 
@@ -449,7 +532,13 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
       const talented = read('spécialisations', talents, specialized);
       const skilled = read('métiers', professions, trained);
       return {
-        equipment: keepValid('équipement', equipped, list.equipped_items).map(toWornItem),
+        equipment: list.equipped_items.flatMap((entry) => {
+          const piece = read('équipement', equipped, entry);
+          if (!piece) return [];
+          // Lus à part : des détails au format inattendu ne doivent pas faire disparaître la pièce.
+          const details = read("détails d'une pièce", described, entry) ?? described.parse({});
+          return toWornItem(piece, toDetails(details));
+        }),
         specializations: talented && toSpecializations(talented),
         professions: skilled && toProfessions(skilled),
       };

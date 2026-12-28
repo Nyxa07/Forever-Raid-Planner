@@ -1,4 +1,4 @@
-import { type Attendance, SPECS, type SpecId } from '@frp/shared';
+import { type Attendance, type ItemDetails, SPECS, type SpecId } from '@frp/shared';
 import type {
   BlizzardCharacter,
   BlizzardGuild,
@@ -269,6 +269,45 @@ const SLOTS: [slot: string, slotName: string, item: string][] = [
   ['TABARD', 'Tabard', 'Tabard de guilde'],
 ];
 
+/** De quoi voir chaque ligne de l'infobulle ; chemise et tabard n'ont que leur emplacement. */
+function detailsOf(slot: string, slotName: string): ItemDetails {
+  const bare: ItemDetails = {
+    restrictions: [],
+    position: slotName,
+    type: null,
+    weapon: null,
+    armor: null,
+    stats: [],
+    effects: [],
+    set: null,
+    requirements: [],
+  };
+  if (slot === 'SHIRT' || slot === 'TABARD') return bare;
+  const worn = {
+    ...bare,
+    restrictions: ['Lié quand ramassé', 'Unique'],
+    stats: [
+      { text: '+18 Endurance', isBonus: false },
+      { text: '+14 Score de crit.', isBonus: true },
+    ],
+    effects: ['Equipé : Vitesse de monture augmentée de 3%.'],
+    requirements: ['Niveau 60 requis'],
+  };
+  if (slot === 'MAIN_HAND') {
+    const weapon = {
+      damage: 'Dégâts : 113 - 170',
+      speed: 'Vitesse 3,50',
+      dps: '(40,4 dégâts par seconde)',
+    };
+    return { ...worn, position: 'Deux mains', type: 'Epée', weapon };
+  }
+  const bonuses = [
+    { text: 'Complet : +8 à toutes les résistances.', isActive: true },
+    { text: "(6) Ensemble : +40 à la puissance d'attaque.", isActive: false },
+  ];
+  return { ...worn, armor: 'Armure : 150', set: { name: 'Tenue du veilleur (5/8)', bonuses } };
+}
+
 /** Arbres de talents d'une classe, avec leurs vrais identifiants. */
 const treesOf = (classId: number) => {
   const specs = Object.values(SPECS).filter((spec) => spec.classId === classId);
@@ -315,6 +354,7 @@ export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardShee
         quality: cosmetic ? 'COMMON' : roll > 11 ? 'EPIC' : roll > 3 ? 'RARE' : 'UNCOMMON',
         itemLevel: null,
         enchantments: roll % 5 === 1 ? ['+8 Endurance'] : [],
+        details: detailsOf(slot, slotName),
       };
     }),
     specializations: [

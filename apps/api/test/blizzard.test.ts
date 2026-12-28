@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBlizzardClient } from '../src/blizzard/client.ts';
+import { NO_DETAILS } from './helpers.ts';
 
 /** Faux réseau : associe un chemin à sa réponse, ou à un code d'échec ; 404 sinon. */
 function clientFor(routes: Record<string, unknown>) {
@@ -173,6 +174,7 @@ describe('client Blizzard', () => {
           quality: 'EPIC',
           itemLevel: null,
           enchantments: ['+8 Endurance'],
+          details: NO_DETAILS,
         },
       ],
       specializations: [
@@ -207,6 +209,107 @@ describe('client Blizzard', () => {
     });
     expect(warnings).toEqual(['Réponse Blizzard au format inattendu : métiers (primaries)']);
     expect(await client.sheet('sans-stuff')).toBeNull();
+  });
+
+  /** Lit les détails d'une seule pièce, décrite comme le fait Blizzard. */
+  async function detailsOf(piece: object) {
+    const { client, warnings } = clientFor({
+      '/profile/wow/character/a-b/equipment': {
+        equipped_items: [{ item: { id: 7 }, slot: { type: 'MAIN_HAND' }, ...piece }],
+      },
+    });
+    const sheet = await client.sheet('a-b');
+    return { details: sheet?.equipment[0]?.details, warnings };
+  }
+  const shown = (display_string: string) => ({ display_string });
+
+  it("reprend les textes de l'infobulle du jeu", async () => {
+    const stat = (text: string, r: number) => ({
+      display: { ...shown(text), color: { r, g: 255, b: r, a: 1 } },
+    });
+    const { details } = await detailsOf({
+      binding: { type: 'ON_ACQUIRE', name: 'Lié quand ramassé' },
+      unique_equipped: 'Unique',
+      inventory_type: { type: 'TWOHWEAPON', name: 'Deux mains' },
+      item_subclass: { id: 5, name: 'Masse' },
+      weapon: {
+        damage: { min_value: 142, ...shown('Dégâts : 142 - 214') },
+        attack_speed: { value: 3300, ...shown('Vitesse 3,30') },
+        dps: { value: 53.9, ...shown('(53,9 dégâts par seconde)') },
+      },
+      armor: { value: 60, display: shown('Armure : 60') },
+      stats: [
+        stat('+18 Force', 255),
+        { is_equip_bonus: true, display: shown('+14 Score de crit.') },
+        stat('+10 à la résistance Feu', 0),
+      ],
+      spells: [{ description: 'Equipé : Immunisé au désarmement.' }],
+      set: {
+        ...shown('Les Cinq tonnerres (2/8)'),
+        effects: [
+          { required_count: 2, is_active: true, ...shown('Complet : +8 Endurance.') },
+          { required_count: 4, ...shown('(4) Ensemble : +40 Force.') },
+        ],
+      },
+      requirements: {
+        level: { value: 60, ...shown('Niveau 60 requis') },
+        playable_classes: shown('Classes : Chaman'),
+      },
+    });
+    expect(details).toEqual({
+      restrictions: ['Lié quand ramassé', 'Unique'],
+      position: 'Deux mains',
+      type: 'Masse',
+      weapon: {
+        damage: 'Dégâts : 142 - 214',
+        speed: 'Vitesse 3,30',
+        dps: '(53,9 dégâts par seconde)',
+      },
+      armor: 'Armure : 60',
+      stats: [
+        { text: '+18 Force', isBonus: false },
+        { text: '+14 Score de crit.', isBonus: true },
+        { text: '+10 à la résistance Feu', isBonus: true },
+      ],
+      effects: ['Equipé : Immunisé au désarmement.'],
+      set: {
+        name: 'Les Cinq tonnerres (2/8)',
+        bonuses: [
+          { text: 'Complet : +8 Endurance.', isActive: true },
+          { text: '(4) Ensemble : +40 Force.', isActive: false },
+        ],
+      },
+      requirements: ['Classes : Chaman', 'Niveau 60 requis'],
+    });
+  });
+
+  it("n'invente rien quand un texte manque, est vide ou ne se montre pas en jeu", async () => {
+    const { details, warnings } = await detailsOf({
+      unique_equipped: '',
+      limit_category: 'Unique - Équipé : Bague de Don (1)',
+      item_subclass: { name: 'Divers' },
+      is_subclass_hidden: true,
+      weapon: { damage: shown('Ajoute 13 dégâts par seconde') },
+      armor: {},
+      stats: [{}, { display: shown('') }],
+      spells: [{ description: null }],
+      set: { effects: [{ required_count: 2 }] },
+      requirements: {},
+    });
+    expect(details).toEqual({
+      ...NO_DETAILS,
+      restrictions: ['Unique - Équipé : Bague de Don (1)'],
+      weapon: { damage: 'Ajoute 13 dégâts par seconde', speed: null, dps: null },
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it('garde une pièce dont les détails ont changé de format', async () => {
+    const { details, warnings } = await detailsOf({ stats: 'autre format' });
+    expect(details).toEqual(NO_DETAILS);
+    expect(warnings).toEqual([
+      "Réponse Blizzard au format inattendu : détails d'une pièce (stats)",
+    ]);
   });
 
   it("lit les membres d'une guilde, et signale une liste incomplète", async () => {

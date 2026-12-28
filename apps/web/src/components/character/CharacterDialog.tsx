@@ -1,6 +1,5 @@
 import {
   type CharacterSheet,
-  type EquipmentItem,
   formatParis,
   type Profession,
   type Specialization,
@@ -8,10 +7,10 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { sheetQuery } from '../../lib/characters.ts';
-import { QUALITIES } from '../../lib/colors.ts';
 import { averageLabel, piecesLabel } from '../../lib/gear.ts';
 import { Dialog } from '../Dialog.tsx';
 import { ClassName, LoadState } from '../ui.tsx';
+import { EquipmentList } from './EquipmentList.tsx';
 
 /** Fiche d'un personnage : le sien, celui d'un camarade de guilde ou d'un inscrit à son raid. */
 export function CharacterDialog({
@@ -61,9 +60,7 @@ function Sheet({ sheet }: { sheet: CharacterSheet }) {
         <li className="text-sm text-muted">
           {[averageLabel(equipment), piecesLabel(equipment)].filter(Boolean).join(', ')}
         </li>
-        {equipment.items.map((item) => (
-          <ItemRow key={item.slot} item={item} />
-        ))}
+        <EquipmentList items={equipment.items} />
       </Part>
     </>
   );
@@ -102,33 +99,6 @@ function ProfessionRow({ profession: { name, level, maxLevel } }: { profession: 
       <span className="text-muted">
         {level} / {maxLevel}
       </span>
-    </li>
-  );
-}
-
-function ItemRow({ item }: { item: EquipmentItem }) {
-  const quality = QUALITIES[item.quality];
-  const level = item.itemLevel === null ? 'ilvl inconnu' : `ilvl ${item.itemLevel}`;
-  return (
-    <li className="flex gap-3 py-0.5">
-      {item.iconUrl ? (
-        <img src={item.iconUrl} alt="" className="size-10 shrink-0 rounded border border-line" />
-      ) : (
-        <span className="size-10 shrink-0 rounded border border-line bg-raised" />
-      )}
-      <div className="min-w-0 text-sm wrap-anywhere">
-        <p className="font-medium" style={{ color: quality?.color }}>
-          {item.name}
-        </p>
-        <p className="text-xs text-muted">
-          {[item.slotName, level, quality?.label].filter(Boolean).join(' · ')}
-        </p>
-        {item.enchantments.map((enchantment) => (
-          <p key={enchantment} className="text-xs text-ok">
-            {enchantment}
-          </p>
-        ))}
-      </div>
     </li>
   );
 }

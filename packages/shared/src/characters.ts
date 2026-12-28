@@ -36,6 +36,41 @@ export const ownCharacterSchema = characterSchema.extend({
 });
 export type OwnCharacter = z.infer<typeof ownCharacterSchema>;
 
+/**
+ * Ce que l'infobulle du jeu dit d'une pièce, au-delà de son nom : les textes de Blizzard, tels quels.
+ * Il en manque souvent ; null ou une liste vide, la ligne ne s'affiche pas.
+ */
+export const itemDetailsSchema = z.object({
+  /** « Lié quand ramassé », « Unique ». */
+  restrictions: z.array(z.string()),
+  /** « Deux mains », là où `slotName` dit « Main droite ». */
+  position: z.string().nullable(),
+  /** « Plaques », « Epée » ; null quand le jeu ne le montre pas, pour un anneau par exemple. */
+  type: z.string().nullable(),
+  weapon: z
+    .object({
+      damage: z.string().nullable(),
+      speed: z.string().nullable(),
+      dps: z.string().nullable(),
+    })
+    .nullable(),
+  armor: z.string().nullable(),
+  /** `isBonus` : en vert dans le jeu, comme les effets ; les autres sont en blanc. */
+  stats: z.array(z.object({ text: z.string(), isBonus: z.boolean() })),
+  /** « Equipé : … », « Utiliser : … ». */
+  effects: z.array(z.string()),
+  set: z
+    .object({
+      /** Avec les pièces portées sur le total : « Armure du bestiaire (5/8) ». */
+      name: z.string(),
+      bonuses: z.array(z.object({ text: z.string(), isActive: z.boolean() })),
+    })
+    .nullable(),
+  /** Classes et niveau requis. */
+  requirements: z.array(z.string()),
+});
+export type ItemDetails = z.infer<typeof itemDetailsSchema>;
+
 export const equipmentItemSchema = z.object({
   slot: z.string(),
   slotName: z.string(),
@@ -45,6 +80,7 @@ export const equipmentItemSchema = z.object({
   itemLevel: z.number().int().nullable(),
   iconUrl: z.string().nullable(),
   enchantments: z.array(z.string()),
+  details: itemDetailsSchema,
 });
 export type EquipmentItem = z.infer<typeof equipmentItemSchema>;
 
