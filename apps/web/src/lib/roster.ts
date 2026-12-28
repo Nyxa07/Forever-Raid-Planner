@@ -44,12 +44,22 @@ export function membersOf(signups: Signup[], ids: number[]): Signup[] {
   return byRole(ids.flatMap((id) => signups.find((signup) => signup.id === id) ?? []));
 }
 
+const isAvailable = (signup: Signup) => signup.attendance !== 'absent';
+
 export function unplacedSignups(roster: Roster, signups: Signup[]): Signup[] {
   return byRole(
-    signups.filter(
-      (signup) => signup.attendance !== 'absent' && placeOf(roster, signup.id) === 'unplaced',
-    ),
+    signups.filter((signup) => isAvailable(signup) && placeOf(roster, signup.id) === 'unplaced'),
   );
+}
+
+/** Sans les joueurs qui se sont retirés, ou sont devenus absents. */
+export function withoutUnavailable({ groups, bench }: Roster, signups: Signup[]): Roster {
+  const available = new Set(signups.filter(isAvailable).map((signup) => signup.id));
+  const keep = (ids: number[]) => ids.filter((id) => available.has(id));
+  return {
+    groups: groups.map((group) => ({ ...group, signupIds: keep(group.signupIds) })),
+    bench: keep(bench),
+  };
 }
 
 /** Vrai s'il reste quelqu'un à placer, ou une place qu'un remplaçant peut prendre. */

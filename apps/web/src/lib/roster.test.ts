@@ -9,6 +9,7 @@ import {
   placeOf,
   renameGroup,
   unplacedSignups,
+  withoutUnavailable,
 } from './roster.ts';
 
 const roster: Roster = {
@@ -90,6 +91,17 @@ describe('inscrits', () => {
   it('ne propose pas de placer un absent', () => {
     const signups = [signup(8, 'melee', 'absent'), signup(9, 'melee', 'maybe')];
     expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9]);
+  });
+
+  it('écarte ceux qui se sont retirés ou sont devenus absents', () => {
+    const signups = [signup(1), signup(3, 'tank', 'absent'), signup(4, 'melee', 'maybe')];
+    expect(withoutUnavailable(roster, signups)).toEqual({
+      groups: [
+        { name: 'Groupe 1', signupIds: [1] },
+        { name: 'Groupe 2', signupIds: [] },
+      ],
+      bench: [4],
+    });
   });
 
   it('se complète tant qu’il reste un joueur à placer, ou une place pour un remplaçant', () => {

@@ -48,7 +48,7 @@ function RosterEditor({
   raid: RaidDetail;
   saved: NonNullable<RaidDetail['roster']>;
 }) {
-  const editor = useRosterEditor(raid.id, saved);
+  const editor = useRosterEditor(raid, saved);
   const { roster, state, proposal } = editor;
   const placed = roster.groups.flatMap((group) => membersOf(raid.signups, group.signupIds));
   const nameless = placed.filter((signup) => !signup.character);

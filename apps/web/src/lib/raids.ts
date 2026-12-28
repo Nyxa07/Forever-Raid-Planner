@@ -35,6 +35,10 @@ const write = <T = RaidDetail>(
   body?: object,
 ) => api<T>(`/raids${path}`, method, body);
 
+/** Présents à un raid, tous rôles confondus. */
+export const countPresent = ({ presentByRole }: RaidSummary) =>
+  Object.values(presentByRole).reduce((total, count) => total + count, 0);
+
 /** Se retirer d'un raid peut en coûter l'accès : il n'y a alors plus de fiche à rendre. */
 type RaidIfVisible = RaidDetail | undefined;
 
@@ -42,10 +46,6 @@ type RaidIfVisible = RaidDetail | undefined;
  * Actions sur un raid. Chaque écriture renvoie la fiche à jour, si elle reste visible ; proposer des
  * groupes n'écrit rien.
  */
-/** Présents à un raid, tous rôles confondus. */
-export const countPresent = ({ presentByRole }: RaidSummary) =>
-  Object.values(presentByRole).reduce((total, count) => total + count, 0);
-
 export const raidApi = {
   create: (input: RaidInput) => write('', 'POST', input),
   update: (id: string, patch: RaidPatch) => write(`/${id}`, 'PATCH', patch),

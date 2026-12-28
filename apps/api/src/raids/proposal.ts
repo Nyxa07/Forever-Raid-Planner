@@ -27,6 +27,7 @@ export function proposeRoster(db: DbOrTx, raidId: string, userId: number): Roste
         signupId: signup.id,
         role: signup.role,
         classId,
+        spec: signup.spec,
         maybe: signup.attendance === 'maybe',
         previousGroup: place?.group ?? null,
       };

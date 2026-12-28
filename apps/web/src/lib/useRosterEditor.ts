@@ -1,9 +1,10 @@
-import type { Roster, RosterProposal } from '@frp/shared';
+import type { RaidDetail, Roster, RosterProposal } from '@frp/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router';
 import { RequestError } from './api.ts';
 import { cacheRaid, raidApi, raidQuery } from './raids.ts';
+import { withoutUnavailable } from './roster.ts';
 import { createSaveQueue, type SaveState } from './saveQueue.ts';
 
 /**
@@ -18,7 +19,10 @@ const isLost = (error: unknown) =>
  * Composition des groupes d'un raid. Chaque changement est enregistré aussitôt, sauf ceux apportés à
  * une proposition : elle s'affiche à la place des groupes jusqu'à ce qu'on la garde ou l'abandonne.
  */
-export function useRosterEditor(raidId: string, saved: Roster & { version: number }) {
+export function useRosterEditor(
+  { id: raidId, signups }: RaidDetail,
+  saved: Roster & { version: number },
+) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<SaveState<Roster>>({ status: 'saved' });
   const [editing, setEditing] = useState(false);
@@ -53,44 +57,37 @@ export function useRosterEditor(raidId: string, saved: Roster & { version: numbe
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasUnsavedChanges]);
 
-  // Quitter la page pendant un envoi : attendre sa fin, et rester s'il y a quelque chose à dire.
   const blocker = useBlocker(hasUnsavedChanges);
+  const isLeaving = blocker.state === 'blocked';
+  // Demander à quitter fait sortir du nom de groupe en cours de saisie, ce qui l'enregistre.
   useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (editing) {
-      // Quitter le champ enregistre le nom de groupe en cours de saisie.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      setEditing(false);
-      return;
+    if (isLeaving && document.activeElement instanceof HTMLInputElement) {
+      document.activeElement.blur();
     }
-    // La garder ou l'abandonner laissera partir.
-    if (proposal) return;
+  }, [isLeaving]);
+  // Attendre ensuite la fin de l'envoi, et rester s'il y a quelque chose à dire. Une proposition
+  // attend qu'on la garde ou l'abandonne.
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || editing || proposal) return;
     if (state.status === 'saved') blocker.proceed();
     else if (state.status === 'conflict') blocker.reset();
   }, [blocker, state.status, editing, proposal]);
 
   const request = useMutation({
     mutationFn: async () => {
+      // Cliquer sur « Proposer » en quittant le nom d'un groupe lance d'abord son enregistrement.
+      if (!(await queue.settled())) return null;
       const proposed = await raidApi.proposeRoster(raidId);
       // Un joueur inscrit depuis le chargement de la page y aurait une place, mais resterait invisible.
       await queryClient.fetchQuery({ ...raidQuery(raidId), staleTime: 0 });
       return proposed;
     },
   });
-  // Cliquer sur « Proposer » en quittant le nom d'un groupe lance d'abord son enregistrement : la
-  // demande attend alors qu'il réussisse, et s'annule sinon.
-  const [requested, setRequested] = useState(false);
-  const { mutate } = request;
-  useEffect(() => {
-    if (!requested || state.status === 'saving') return;
-    setRequested(false);
-    if (state.status === 'saved') mutate(undefined, { onSuccess: setProposal });
-  }, [requested, state.status, mutate]);
 
-  function propose() {
-    // Un conflit déjà annoncé ne doit ni bloquer la demande, ni retenir ensuite sur la page.
-    if (state.status === 'conflict') setState({ status: 'saved' });
-    setRequested(true);
+  function edit(isEditing: boolean) {
+    // Reprendre une saisie, c'est renoncer à quitter la page.
+    if (isEditing && blocker.state === 'blocked') blocker.reset();
+    setEditing(isEditing);
   }
 
   function save(next: Roster, version: number) {
@@ -108,7 +105,6 @@ export function useRosterEditor(raidId: string, saved: Roster & { version: numbe
       return;
     }
     // La réponse attendue ignorerait ce changement : `reset` la fait oublier.
-    setRequested(false);
     request.reset();
     save(next, saved.version);
   }
@@ -117,7 +113,8 @@ export function useRosterEditor(raidId: string, saved: Roster & { version: numbe
     if (!proposal) return;
     const { groups, bench, version } = proposal;
     setProposal(null);
-    save({ groups, bench }, version);
+    // Un joueur retiré depuis n'y est plus visible, et ferait refuser toute la proposition.
+    save(withoutUnavailable({ groups, bench }, signups), version);
   }
 
   return {
@@ -128,10 +125,10 @@ export function useRosterEditor(raidId: string, saved: Roster & { version: numbe
     /** Quitter en abandonnant les changements ; null si l'on n'a pas demandé à quitter. */
     leave: blocker.state === 'blocked' ? () => blocker.proceed() : null,
     change,
-    setEditing,
+    setEditing: edit,
     proposal,
-    propose,
-    isProposing: requested || request.isPending,
+    propose: () => request.mutate(undefined, { onSuccess: setProposal }),
+    isProposing: request.isPending,
     proposalError: request.error,
     keep,
     discard: () => setProposal(null),

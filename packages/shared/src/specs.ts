@@ -10,8 +10,8 @@ interface Spec {
 
 /**
  * Spécialisations proposées à l'inscription ; chacune donne son rôle. Combat farouche est la seule à en
- * permettre deux, d'où deux choix. Les clés sont enregistrées en base : ne jamais en retirer ni en
- * renommer.
+ * permettre deux, d'où deux choix. Chaque inscription enregistre la clé et le rôle : ne jamais retirer ni
+ * renommer une clé, et corriger aussi `signups.role` par une migration si un rôle change ici.
  */
 export const SPECS = {
   'warrior-arms': { classId: 1, treeId: 26, name: 'Armes', role: 'melee' },
@@ -46,6 +46,10 @@ export const SPECS = {
 
 export type SpecId = keyof typeof SPECS;
 export const SPEC_IDS = Object.keys(SPECS) as [SpecId, ...SpecId[]];
+
+/** Un onglet ouvert avant une mise à jour peut recevoir une spécialisation qu'il ne connaît pas encore. */
+export const specName = (id: string): string =>
+  (SPECS as Record<string, Spec | undefined>)[id]?.name ?? 'Spécialisation inconnue';
 
 /** Choix d'un personnage à l'inscription. */
 export const specsOf = (classId: number): SpecId[] =>

@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, Fragment, type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router';
 import { loginUrl } from '../../lib/api.ts';
-import { charactersQuery, lastPlayedSpec } from '../../lib/characters.ts';
+import { charactersQuery, suggestedSpec } from '../../lib/characters.ts';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';
@@ -78,9 +78,7 @@ function SignupFields({
   const [character, setCharacter] = useState(
     () => characters.find((c) => c.id === mine?.character?.id) ?? characters[0],
   );
-  const specFor = (of: OwnCharacter) =>
-    (of.id === mine?.character?.id && mine.spec) || lastPlayedSpec(of);
-  const [spec, setSpec] = useState(() => specFor(character));
+  const [spec, setSpec] = useState(() => suggestedSpec(character, mine));
   const [attendance, setAttendance] = useState(mine?.attendance ?? 'present');
   const [comment, setComment] = useState(mine?.comment ?? '');
   const save = useRaidMutation((input: SignupInput) => raidApi.signUp(raidId, input));
@@ -88,7 +86,7 @@ function SignupFields({
   function selectCharacter(id: number) {
     const selected = characters.find((c) => c.id === id) ?? character;
     setCharacter(selected);
-    setSpec(specFor(selected));
+    setSpec(suggestedSpec(selected, mine));
   }
 
   function submit(event: FormEvent) {

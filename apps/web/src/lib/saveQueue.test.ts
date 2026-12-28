@@ -100,4 +100,33 @@ describe('createSaveQueue', () => {
     t.queue.push(c, 7);
     expect(t.calls().at(-1)).toEqual(['c', 7]);
   });
+
+  it('fait attendre la fin de l’envoi, et dit si tout est enregistré', async () => {
+    const t = setup();
+    expect(await t.queue.settled()).toBe(true);
+    t.queue.push(a, 3);
+    const saved = t.queue.settled();
+    t.queue.push(b, 3);
+    await t.resolve(4);
+    await t.resolve(5);
+    expect(await saved).toBe(true);
+    expect(t.calls()).toHaveLength(2);
+
+    t.queue.push(c, 5);
+    const failed = t.queue.settled();
+    await t.reject(new Error('Serveur injoignable'));
+    expect(await failed).toBe(false);
+    expect(await t.queue.settled()).toBe(false);
+  });
+
+  it('annonce un conflit à qui attendait, puis l’oublie', async () => {
+    const t = setup();
+    t.queue.push(a, 3);
+    const waiting = t.queue.settled();
+    await t.reject(conflict);
+    expect(await waiting).toBe(false);
+    expect(t.state()).toEqual({ status: 'conflict' });
+    expect(await t.queue.settled()).toBe(true);
+    expect(t.state()).toEqual({ status: 'saved' });
+  });
 });

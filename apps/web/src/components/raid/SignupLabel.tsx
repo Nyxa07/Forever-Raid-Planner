@@ -1,4 +1,4 @@
-import { ATTENDANCE_LABELS, type Signup, SPECS } from '@frp/shared';
+import { ATTENDANCE_LABELS, type Signup, specName } from '@frp/shared';
 import { ClassName } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
 import { RoleIcon } from './RoleIcon.tsx';
@@ -17,7 +17,7 @@ function details({ playerName, character, spec }: Signup): string {
   const parts = [
     playerName,
     character && `${character.className} ${character.level}`,
-    spec && SPECS[spec].name,
+    spec && specName(spec),
   ];
   return parts.filter(Boolean).join(' · ');
 }

@@ -19,8 +19,10 @@ export function createSaveQueue<T extends object>(options: SaveQueueOptions<T>) 
   let draft: T | null = null;
   let version = 0;
   let sending = false;
+  /** Dernier envoi : vrai s'il a tout enregistré. */
+  let last = Promise.resolve(true);
 
-  async function flush() {
+  async function flush(): Promise<boolean> {
     sending = true;
     try {
       while (draft) {
@@ -30,6 +32,7 @@ export function createSaveQueue<T extends object>(options: SaveQueueOptions<T>) 
         if (draft === sent) draft = null;
       }
       onChange({ status: 'saved' });
+      return true;
     } catch (error) {
       if (isConflict(error)) {
         draft = null;
@@ -37,6 +40,7 @@ export function createSaveQueue<T extends object>(options: SaveQueueOptions<T>) 
       } else if (draft) {
         onChange({ status: 'failed', draft, message: (error as Error).message });
       }
+      return false;
     } finally {
       sending = false;
     }
@@ -49,10 +53,17 @@ export function createSaveQueue<T extends object>(options: SaveQueueOptions<T>) 
       if (!draft) version = displayedVersion;
       draft = value;
       if (sending) onChange({ status: 'saving', draft });
-      else void flush();
+      else last = flush();
     },
     retry() {
-      if (draft && !sending) void flush();
+      if (draft && !sending) last = flush();
+    },
+    /** Attend l'envoi en cours ; vrai si tout est enregistré. Un conflit déjà annoncé est oublié. */
+    async settled(): Promise<boolean> {
+      if (sending) return last;
+      if (draft) return false;
+      onChange({ status: 'saved' });
+      return true;
     },
   };
 }
