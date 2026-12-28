@@ -78,4 +78,8 @@ jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utili
 Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
 [WoWSims](https://github.com/wowsims/forever), simulateur libre sous licence MIT, lu une fois par jour.
 
+## Licence
+
+[MIT](LICENSE). Elle ne couvre que le code : les données et les images du jeu appartiennent à Blizzard.
+
 Projet de fans, non affilié à Blizzard Entertainment.
