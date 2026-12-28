@@ -5,6 +5,7 @@ import {
   type RaidPatch,
   type RosterInput,
   type SignupInput,
+  SPECS,
 } from '@frp/shared';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { guildIdsOf } from '../characters/store.ts';
@@ -100,13 +101,17 @@ export function saveSignup(db: Db, raidId: string, userId: number, input: Signup
   db.transaction((tx) => {
     requireOpenSignups(findRaid(tx, raidId, userId).raid, now);
     const owned = tx
-      .select({ id: characters.id })
+      .select({ classId: characters.classId })
       .from(characters)
       .where(and(eq(characters.id, input.characterId), eq(characters.userId, userId)))
       .get();
     if (!owned) throw badRequest('unknown_character', "Ce personnage n'est pas sur ton compte");
+    const { classId, role } = SPECS[input.spec];
+    if (classId !== owned.classId) {
+      throw badRequest('invalid_spec', "Cette spécialisation n'est pas de la classe du personnage");
+    }
 
-    const values = { ...input, updatedAt: now };
+    const values = { ...input, role, updatedAt: now };
     const { id } = tx
       .insert(signups)
       .values({ raidId, userId, ...values })

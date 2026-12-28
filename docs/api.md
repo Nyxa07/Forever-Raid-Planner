@@ -11,7 +11,7 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `GET /api/auth/login?returnTo=`          | libre                     | redirection vers Battle.net, puis `returnTo` |
 | `POST /api/auth/logout`                  | libre                     | → 204                                        |
 | `GET /api/me`                            | connecté                  | → `Me`                                       |
-| `GET /api/characters`                    | connecté                  | → `Character[]`, les siens                   |
+| `GET /api/characters`                    | connecté                  | → `OwnCharacter[]`, les siens                |
 | `GET /api/characters/:id/sheet`          | voir « Fiches »           | → `CharacterSheet`                           |
 | `GET /api/guilds`                        | connecté                  | → `GuildDetail[]`, les siennes               |
 | `GET /api/raids`                         | connecté                  | → `RaidSummary[]`                            |
@@ -56,8 +56,11 @@ gestionnaires parmi les inscrits (400 `not_signed_up` sinon). Il ne peut pas êt
 **Inscriptions.** Elles sont ouvertes si le statut est `open` et que le raid n'a pas commencé ; sinon
 s'inscrire, modifier ou se retirer donne 409 `signups_closed`. Une inscription par joueur et par
 raid ; `PUT` la crée ou la remplace. Le personnage doit appartenir au joueur (400
-`unknown_character`). Les inscrits, leurs rôles et commentaires sont visibles par tous ceux qui
-voient le raid. `character` vaut null si ses données Blizzard ont été purgées.
+`unknown_character`), et la spécialisation (`spec`) à la classe du personnage (400 `invalid_spec`).
+C'est elle qui donne le rôle : tank, soin, DPS mêlée ou DPS distance (`SPECS`, dans `packages/shared`).
+Les inscrits, leurs spécialisations et commentaires sont visibles par tous ceux qui voient le raid.
+`character` vaut null si ses données Blizzard ont été purgées, `spec` pour une inscription d'avant ce
+choix.
 
 **Groupes.** Un raid a `raidSize` places et, dès sa création, un groupe par tranche de 5, comme en jeu.
 Changer `raidSize` ajoute ou retire les derniers groupes, dont les joueurs redeviennent à placer. Un
@@ -74,10 +77,9 @@ placé se retire ou passe absent, ce qui libère sa place. Une version périmée
 à `PUT roster`. Ceux qui sont déjà dans un groupe y restent. Un inscrit retrouve le groupe où il tenait
 le même rôle dans le dernier raid publié, non annulé, de même `instance` (sauf `other`) et de même
 guilde, avant celui-ci (`previousStartsAt`), si le gestionnaire peut voir ce raid. Les autres sont
-placés par les règles de `raids/rules.ts`, d'après leur rôle, leur classe et leurs spécialisations ; le
-rôle choisi prime. Les « peut-être » passent après les présents, les remplaçants après les joueurs à
-placer, et le surplus devient remplaçant. Le calcul est sans hasard : redemander donne la même
-proposition.
+placés par les règles de `raids/rules.ts`, d'après leur rôle et leur classe. Les « peut-être » passent
+après les présents, les remplaçants après les joueurs à placer, et le surplus devient remplaçant. Le
+calcul est sans hasard : redemander donne la même proposition.
 
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.

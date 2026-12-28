@@ -1,4 +1,4 @@
-import type { Attendance, Role } from '@frp/shared';
+import { type Attendance, SPECS, type SpecId } from '@frp/shared';
 import type {
   BlizzardCharacter,
   BlizzardGuild,
@@ -48,8 +48,8 @@ type PlayerRow = [
   name: string,
   surname: string,
   className: ClassName,
-  /** Sans rôle, le joueur n'est inscrit nulle part : il découvre l'app sans avoir répondu. */
-  role: Role | null,
+  /** Sans elle, le joueur n'est inscrit nulle part : il découvre l'app sans avoir répondu. */
+  spec: SpecId | null,
   traits?: Partial<Traits>,
 ];
 
@@ -60,7 +60,7 @@ const ROWS: PlayerRow[] = [
     'Aldric',
     'Brisefer',
     'guerrier',
-    'tank',
+    'warrior-protection',
     { alt: 'prêtre', hint: 'officier : un raid à composer, un brouillon, un raid passé' },
   ],
   [
@@ -68,78 +68,85 @@ const ROWS: PlayerRow[] = [
     'Morwen',
     'Valdor',
     'paladin',
-    'tank',
+    'paladin-protection',
     { hint: 'autre officier : un raid publié, un complet, un annulé' },
   ],
-  ['Griffes', 'Oursonne', 'Clairbois', 'druide', 'tank', { alt: 'voleur' }],
-  ['Muraille', 'Hadrien', 'Grandmur', 'guerrier', 'tank'],
-  ['Bouclier', 'Éadric', 'Boisdefer', 'paladin', 'tank', { attendance: 'maybe' }],
+  ['Griffes', 'Oursonne', 'Clairbois', 'druide', 'druid-feral-tank', { alt: 'voleur' }],
+  ['Muraille', 'Hadrien', 'Grandmur', 'guerrier', 'warrior-protection'],
+  ['Bouclier', 'Éadric', 'Boisdefer', 'paladin', 'paladin-protection', { attendance: 'maybe' }],
   [
     'Élowën',
     'Élowën',
     'Aubépine',
     'prêtre',
-    'healer',
+    'priest-holy',
     {
       hint: 'membre, avec des inscriptions',
       comment: 'Je peux passer ombre si on est trop de soigneurs',
     },
   ],
-  ['Totem', 'Kaldur', 'Pierrelame', 'chaman', 'healer', { alt: 'chasseur' }],
-  ['Sève', 'Sylvaine', 'Racine', 'druide', 'healer'],
-  ['Lumière', 'Théodric', 'Saintclair', 'paladin', 'healer'],
-  ['Pansement', 'Isaura', 'Doucemain', 'prêtre', 'healer'],
+  ['Totem', 'Kaldur', 'Pierrelame', 'chaman', 'shaman-restoration', { alt: 'chasseur' }],
+  ['Sève', 'Sylvaine', 'Racine', 'druide', 'druid-restoration'],
+  ['Lumière', 'Théodric', 'Saintclair', 'paladin', 'paladin-holy'],
+  ['Pansement', 'Isaura', 'Doucemain', 'prêtre', 'priest-discipline'],
   [
     'Marée',
     'Naïa',
     'Vague',
     'chaman',
-    'healer',
+    'shaman-restoration',
     { attendance: 'maybe', comment: 'Réponse mardi, ça dépend du boulot' },
   ],
-  ['Aurore', 'Clémence', 'Aubeclaire', 'prêtre', 'healer', { attendance: 'absent' }],
-  ['Rosée', 'Fougère', 'Vertfeuille', 'druide', 'healer', { attendance: null }],
-  ['Cierge', 'Anselme', 'Blanchepierre', 'paladin', 'healer', { attendance: 'maybe' }],
-  ['Source', 'Ondin', 'Clairruisseau', 'chaman', 'healer', { attendance: null }],
-  ['Barthélémy-le-Très-Patient', 'Barthélémy', 'Quatrevents-Montclair', 'mage', 'dps'],
-  ['Givre', 'Liora', 'Froideflamme', 'mage', 'dps'],
-  ['Pyro', 'Cendre', 'Vif', 'mage', 'dps', { alt: 'démoniste' }],
-  ['Carquois', 'Fenris', 'Longtrait', 'chasseur', 'dps'],
-  ['Faucon', 'Maëlle', 'Ventarc', 'chasseur', 'dps'],
-  ['Ombrelin', 'Sicaire', 'Ombrelin', 'voleur', 'dps', { sheet: 'hidden' }],
+  ['Aurore', 'Clémence', 'Aubeclaire', 'prêtre', 'priest-holy', { attendance: 'absent' }],
+  ['Rosée', 'Fougère', 'Vertfeuille', 'druide', 'druid-restoration', { attendance: null }],
+  ['Cierge', 'Anselme', 'Blanchepierre', 'paladin', 'paladin-holy', { attendance: 'maybe' }],
+  ['Source', 'Ondin', 'Clairruisseau', 'chaman', 'shaman-restoration', { attendance: null }],
+  ['Barthélémy-le-Très-Patient', 'Barthélémy', 'Quatrevents-Montclair', 'mage', 'mage-frost'],
+  ['Givre', 'Liora', 'Froideflamme', 'mage', 'mage-fire'],
+  ['Pyro', 'Cendre', 'Vif', 'mage', 'mage-arcane', { alt: 'démoniste' }],
+  ['Carquois', 'Fenris', 'Longtrait', 'chasseur', 'hunter-marksmanship'],
+  ['Faucon', 'Maëlle', 'Ventarc', 'chasseur', 'hunter-beast-mastery'],
+  ['Ombrelin', 'Sicaire', 'Ombrelin', 'voleur', 'rogue-combat', { sheet: 'hidden' }],
   [
     'Lamefine',
     'Ysolde',
     'Lamefine',
     'voleur',
-    'dps',
+    'rogue-assassination',
     {
       comment:
         "Arrive vers 21 h, gardez-moi une place jusqu'au deuxième boss si possible. Sinon banc.",
     },
   ],
-  ['Pacte', 'Malvina', 'Noirpacte', 'démoniste', 'dps'],
-  ['Braise', 'Corvin', 'Sangsue', 'démoniste', 'dps', { sheet: 'down' }],
-  ['Hache', 'Borin', 'Hachegrise', 'guerrier', 'dps'],
-  ['Rempart', 'Garance', 'Acier', 'guerrier', 'dps', { alt: 'paladin' }],
-  ['Vengeur', 'Roland', 'Jugement', 'paladin', 'dps'],
-  ['Foudre', 'Orage', 'Tonnecime', 'chaman', 'dps'],
-  ['Plume', 'Séléné', 'Hibou', 'druide', 'dps'],
-  ['Silence', 'Nocturne', 'Murmure', 'prêtre', 'dps', { attendance: 'maybe' }],
-  ['Piège', 'Rust', 'Collet', 'chasseur', 'dps', { attendance: 'maybe' }],
-  ['Vacances', 'Ondine', 'Rivage', 'mage', 'dps', { attendance: 'absent', comment: 'En vacances' }],
-  ['Dodo', 'Pip', 'Songe', 'voleur', 'dps', { attendance: 'absent' }],
-  ['Comète', 'Astrid', 'Filante', 'mage', 'dps', { attendance: null }],
-  ['Étincelle', 'Tilda', 'Rouage', 'mage', 'dps', { attendance: null }],
-  ['Flèche', 'Gwendal', 'Hautbois', 'chasseur', 'dps', { attendance: null }],
-  ['Traque', 'Ilyana', 'Piste-Longue', 'chasseur', 'dps', { attendance: null }],
-  ['Dague', 'Milo', 'Courtelame', 'voleur', 'dps', { attendance: null }],
-  ['Fiole', 'Vespera', 'Aconit', 'voleur', 'dps', { attendance: null }],
-  ['Diablotin', 'Mordane', 'Suie', 'démoniste', 'dps', { attendance: null }],
-  ['Charge', 'Ragnar', 'Poingdacier', 'guerrier', 'dps', { attendance: null }],
-  ['Rage', 'Hilda', 'Rougecrin', 'guerrier', 'dps', { attendance: null }],
-  ['Séisme', 'Durgan', 'Rochefendue', 'chaman', 'dps', { attendance: null }],
-  ['Croc', 'Feuille', 'Rôdelune', 'druide', 'dps', { attendance: null }],
+  ['Pacte', 'Malvina', 'Noirpacte', 'démoniste', 'warlock-destruction'],
+  ['Braise', 'Corvin', 'Sangsue', 'démoniste', 'warlock-affliction', { sheet: 'down' }],
+  ['Hache', 'Borin', 'Hachegrise', 'guerrier', 'warrior-fury'],
+  ['Rempart', 'Garance', 'Acier', 'guerrier', 'warrior-arms', { alt: 'paladin' }],
+  ['Vengeur', 'Roland', 'Jugement', 'paladin', 'paladin-retribution'],
+  ['Foudre', 'Orage', 'Tonnecime', 'chaman', 'shaman-elemental'],
+  ['Plume', 'Séléné', 'Hibou', 'druide', 'druid-balance'],
+  ['Silence', 'Nocturne', 'Murmure', 'prêtre', 'priest-shadow', { attendance: 'maybe' }],
+  ['Piège', 'Rust', 'Collet', 'chasseur', 'hunter-survival', { attendance: 'maybe' }],
+  [
+    'Vacances',
+    'Ondine',
+    'Rivage',
+    'mage',
+    'mage-frost',
+    { attendance: 'absent', comment: 'En vacances' },
+  ],
+  ['Dodo', 'Pip', 'Songe', 'voleur', 'rogue-subtlety', { attendance: 'absent' }],
+  ['Comète', 'Astrid', 'Filante', 'mage', 'mage-fire', { attendance: null }],
+  ['Étincelle', 'Tilda', 'Rouage', 'mage', 'mage-arcane', { attendance: null }],
+  ['Flèche', 'Gwendal', 'Hautbois', 'chasseur', 'hunter-marksmanship', { attendance: null }],
+  ['Traque', 'Ilyana', 'Piste-Longue', 'chasseur', 'hunter-beast-mastery', { attendance: null }],
+  ['Dague', 'Milo', 'Courtelame', 'voleur', 'rogue-combat', { attendance: null }],
+  ['Fiole', 'Vespera', 'Aconit', 'voleur', 'rogue-assassination', { attendance: null }],
+  ['Diablotin', 'Mordane', 'Suie', 'démoniste', 'warlock-demonology', { attendance: null }],
+  ['Charge', 'Ragnar', 'Poingdacier', 'guerrier', 'warrior-fury', { attendance: null }],
+  ['Rage', 'Hilda', 'Rougecrin', 'guerrier', 'warrior-arms', { attendance: null }],
+  ['Séisme', 'Durgan', 'Rochefendue', 'chaman', 'shaman-enhancement', { attendance: null }],
+  ['Croc', 'Feuille', 'Rôdelune', 'druide', 'druid-feral-melee', { attendance: null }],
   [
     'Nouveau',
     'Ulric',
@@ -154,13 +161,13 @@ const ROWS: PlayerRow[] = [
     'Ysaline',
     'Cendrelune',
     'guerrier',
-    'tank',
+    'warrior-protection',
     { guild: OTHER_GUILD, hint: "officier d'une autre guilde" },
   ],
-  ['Baume', 'Orphée', 'Miel', 'prêtre', 'healer', { guild: OTHER_GUILD }],
-  ['Glaçon', 'Boréal', 'Engelure', 'mage', 'dps', { guild: OTHER_GUILD }],
-  ['Tison', 'Scorie', 'Charbon', 'démoniste', 'dps', { guild: OTHER_GUILD }],
-  ['Épine', 'Ronce', 'Griffeterre', 'druide', 'dps', { guild: OTHER_GUILD }],
+  ['Baume', 'Orphée', 'Miel', 'prêtre', 'priest-discipline', { guild: OTHER_GUILD }],
+  ['Glaçon', 'Boréal', 'Engelure', 'mage', 'mage-frost', { guild: OTHER_GUILD }],
+  ['Tison', 'Scorie', 'Charbon', 'démoniste', 'warlock-destruction', { guild: OTHER_GUILD }],
+  ['Épine', 'Ronce', 'Griffeterre', 'druide', 'druid-balance', { guild: OTHER_GUILD }],
   [
     'Étranger',
     'Vagn',
@@ -192,7 +199,7 @@ function character(
   };
 }
 
-export const PLAYERS = ROWS.map(([pseudo, name, surname, className, role, traits], i) => {
+export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits], i) => {
   const { alt, guild, ...rest }: Traits = {
     attendance: 'present',
     comment: '',
@@ -208,7 +215,8 @@ export const PLAYERS = ROWS.map(([pseudo, name, surname, className, role, traits
     bnetId: `${FICTIONAL}${i + 1}`,
     battletag: `${pseudo}#${1001 + i}`,
     pseudo,
-    role,
+    spec,
+    role: spec && SPECS[spec].role,
     main,
     characters: second ? [main, second] : [main],
   };
@@ -261,63 +269,27 @@ const SLOTS: [slot: string, slotName: string, item: string][] = [
   ['TABARD', 'Tabard', 'Tabard de guilde'],
 ];
 
-type Tree = [id: number, name: string];
-/** Arbres de talents de chaque classe, avec leurs vrais identifiants : les règles des groupes les lisent. */
-const TREES: Record<number, [Tree, Tree, Tree]> = {
-  1: [
-    [26, 'Armes'],
-    [256, 'Fureur'],
-    [257, 'Protection'],
-  ],
-  2: [
-    [594, 'Sacré'],
-    [267, 'Protection'],
-    [184, 'Vindicte'],
-  ],
-  3: [
-    [50, 'Maîtrise des bêtes'],
-    [163, 'Précision'],
-    [51, 'Survie'],
-  ],
-  4: [
-    [253, 'Assassinat'],
-    [38, 'Combat'],
-    [39, 'Finesse'],
-  ],
-  5: [
-    [613, 'Discipline'],
-    [56, 'Sacré'],
-    [78, "Magie de l'ombre"],
-  ],
-  7: [
-    [375, 'Combat élémentaire'],
-    [373, 'Amélioration'],
-    [374, 'Restauration'],
-  ],
-  8: [
-    [237, 'Arcane'],
-    [8, 'Feu'],
-    [6, 'Givre'],
-  ],
-  9: [
-    [355, 'Affliction'],
-    [354, 'Démonologie'],
-    [593, 'Destruction'],
-  ],
-  11: [
-    [574, 'Equilibre'],
-    [134, 'Combat farouche'],
-    [573, 'Restauration'],
-  ],
+/** Arbres de talents d'une classe, avec leurs vrais identifiants. */
+const treesOf = (classId: number) => {
+  const specs = Object.values(SPECS).filter((spec) => spec.classId === classId);
+  return [...new Map(specs.map(({ treeId, name }) => [treeId, name.replace(/ \(.*/, '')]))];
 };
+const CHOSEN_TREES = new Map(
+  PLAYERS.map(({ main, spec }) => [main.id, spec && SPECS[spec].treeId]),
+);
+
 const PROFESSIONS = ['Forge', 'Alchimie', 'Couture', 'Minage', 'Herboristerie', 'Enchantement'];
 
 /** Fiche tirée de l'identifiant du personnage : variée, mais toujours la même pour chacun. */
 export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardSheet {
+  const trees = treesOf(classId);
   const tree = (index: number, points: number) => {
-    const [id, name] = TREES[classId]?.[index % 3] ?? [0, '?'];
-    return { id, name, points };
+    const [treeId, name] = trees[index % trees.length] ?? [0, '?'];
+    return { id: treeId, name, points };
   };
+  // Un joueur inscrit a joué en dernier la spécialisation qu'il a choisie.
+  const chosen = trees.findIndex(([treeId]) => treeId === CHOSEN_TREES.get(id));
+  const active = chosen === -1 ? -id : chosen;
   const specialization = (isActive: boolean, main: number) => ({
     isActive,
     trees: [
@@ -346,8 +318,8 @@ export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardShee
       };
     }),
     specializations: [
-      specialization(true, -id),
-      ...(id % 2 === 0 ? [specialization(false, -id + 1)] : []),
+      specialization(true, active),
+      ...(id % 2 === 0 ? [specialization(false, active + 1)] : []),
     ],
     professions: [
       profession(-id),

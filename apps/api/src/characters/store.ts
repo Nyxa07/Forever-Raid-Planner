@@ -1,4 +1,4 @@
-import type { Character } from '@frp/shared';
+import { type Character, mainTree, type OwnCharacter } from '@frp/shared';
 import { and, asc, desc, eq, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import type {
   BlizzardCharacter,
@@ -7,7 +7,7 @@ import type {
   GuildMemberList,
 } from '../blizzard/client.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
-import { characters, guilds } from '../db/schema.ts';
+import { characters, guilds, sheets } from '../db/schema.ts';
 
 export type CharacterRow = typeof characters.$inferSelect;
 export type GuildRow = typeof guilds.$inferSelect;
@@ -115,15 +115,19 @@ export function importCharacters(db: Db, userId: number, list: CharacterList, no
   });
 }
 
-export function listCharacters(db: Db, userId: number): Character[] {
+export function listCharacters(db: Db, userId: number): OwnCharacter[] {
   return db
-    .select({ character: characters, guild: guilds })
+    .select({ character: characters, guild: guilds, talents: sheets.specializations })
     .from(characters)
     .leftJoin(guilds, eq(guilds.id, characters.guildId))
+    .leftJoin(sheets, eq(sheets.characterId, characters.id))
     .where(eq(characters.userId, userId))
     .orderBy(desc(characters.level), asc(characters.name))
     .all()
-    .map(({ character, guild }) => toCharacterDto(character, guild));
+    .map(({ character, guild, talents }) => ({
+      ...toCharacterDto(character, guild),
+      mainTreeId: mainTree(talents ?? [])?.id ?? null,
+    }));
 }
 
 /** Guildes dont l'utilisateur a au moins un personnage membre. */

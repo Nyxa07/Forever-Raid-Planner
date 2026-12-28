@@ -70,9 +70,9 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     for (const member of members) {
       const attendance = answer(member);
       const invited = raid.guildId === null || raid.guildId === member.main.guild?.id;
-      if (!invited || !member.role || !attendance) continue;
-      const { userId, main, role, comment } = member;
-      saveSignup(db, id, userId, { characterId: main.id, role, attendance, comment }, at);
+      if (!invited || !member.spec || !attendance) continue;
+      const { userId, main, spec, comment } = member;
+      saveSignup(db, id, userId, { characterId: main.id, spec, attendance, comment }, at);
     }
     return id;
   }
@@ -100,9 +100,9 @@ function seedRaids(db: Db, members: Member[], now: Date) {
   const unlessAbsent: Answer = ({ attendance }) => (attendance === 'absent' ? 'absent' : 'present');
   /** Les premiers de chaque rôle, dans l'ordre des joueurs. */
   const only =
-    (tank: number, healer: number, dps: number): Answer =>
+    (tank: number, healer: number, melee: number, ranged: number): Answer =>
     (member) => {
-      const limit = { tank, healer, dps }[member.role ?? 'dps'];
+      const limit = member.role ? { tank, healer, melee, ranged }[member.role] : 0;
       const sameRole = members.filter((m) => m.role === member.role);
       return sameRole.indexOf(member) < limit ? 'present' : null;
     };
@@ -133,12 +133,12 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     title: 'Profondeurs des Saisons',
     startsAt: eveningAfter(now, 2),
   };
-  compose(open(second, published, only(2, 2, 5)), second, true);
+  compose(open(second, published, only(2, 2, 2, 3)), second, true);
   const full = { ...small, title: 'Profondeurs, déjà complet', startsAt: eveningAfter(now, 1) };
-  const fullId = open(second, full, only(2, 3, 5));
+  const fullId = open(second, full, only(2, 3, 2, 3));
   updateRaid(db, fullId, second, { status: 'closed' }, now);
   const cancelled = { title: 'Hyjal, reporté', startsAt: eveningAfter(now, 3) };
-  const cancelledId = open(second, cancelled, only(1, 2, 4));
+  const cancelledId = open(second, cancelled, only(1, 2, 2, 2));
   updateRaid(db, cancelledId, second, { status: 'cancelled' }, now);
 
   // Hors de l'accueil : accessible par son lien, et réservé à l'autre guilde.
@@ -148,7 +148,7 @@ function seedRaids(db: Db, members: Member[], now: Date) {
     startsAt: eveningAfter(now, 7),
     guildId: null,
   };
-  open(second, byLink, only(1, 1, 3));
+  open(second, byLink, only(1, 1, 1, 2));
   const elsewhere = {
     title: 'Hyjal, réservé à une autre guilde',
     startsAt: eveningAfter(now, 4),

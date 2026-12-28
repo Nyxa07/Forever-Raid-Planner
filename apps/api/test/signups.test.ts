@@ -6,18 +6,19 @@ import { setupRaid } from './helpers.ts';
 describe('inscriptions', () => {
   it("crée puis remplace l'unique inscription d'un joueur, visible par tous", async () => {
     const { clock, join, login, read, signup } = await setupRaid();
-    const player = await join(2, { role: 'healer', comment: '  En retard  ' });
+    const player = await join(2, { spec: 'warrior-arms', comment: '  En retard  ' });
     const visitor = await login('3');
     expect(await read(visitor)).toMatchObject({
       myAttendance: null,
-      presentByRole: { tank: 0, healer: 1, dps: 0 },
+      presentByRole: { tank: 0, healer: 0, melee: 1, ranged: 0 },
       signups: [
         {
           id: player.signupId,
           userId: player.userId,
           playerName: 'Joueur2',
           character: { id: 2, fullName: 'Perso2 Test', level: 60 },
-          role: 'healer',
+          spec: 'warrior-arms',
+          role: 'melee',
           attendance: 'present',
           comment: 'En retard',
           updatedAt: '2027-01-10T12:00:00.000Z',
@@ -26,14 +27,18 @@ describe('inscriptions', () => {
     });
 
     clock.now = new Date('2027-01-10T13:00:00Z');
-    const replaced = await signup(player, 2, { role: 'tank', attendance: 'maybe' });
+    const replaced = await signup(player, 2, {
+      spec: 'warrior-protection',
+      attendance: 'maybe',
+    });
     expect(replaced.json()).toMatchObject({
       myAttendance: 'maybe',
-      presentByRole: { tank: 0, healer: 0, dps: 0 },
+      presentByRole: { tank: 0, healer: 0, melee: 0, ranged: 0 },
     });
     expect(replaced.json().signups).toMatchObject([
       {
         id: player.signupId,
+        spec: 'warrior-protection',
         role: 'tank',
         attendance: 'maybe',
         comment: '',
@@ -58,6 +63,15 @@ describe('inscriptions', () => {
     const res = await signup(await login('2'), 3);
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('unknown_character');
+  });
+
+  it("refuse une spécialisation d'une autre classe", async () => {
+    const { login, read, signup } = await setupRaid();
+    const player = await login('2');
+    const res = await signup(player, 2, { spec: 'mage-frost' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('invalid_spec');
+    expect((await read(player)).signups).toEqual([]);
   });
 
   it("garde l'inscription quand les données Blizzard du personnage sont purgées", async () => {

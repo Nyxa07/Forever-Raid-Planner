@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { characterSchema } from './characters.ts';
 import { LIMITS } from './limits.ts';
+import { SPEC_IDS } from './specs.ts';
 import { ATTENDANCES, groupCount, INSTANCE_IDS, ROLES } from './wow.ts';
 
 /** `closed` ferme les inscriptions ; elles se ferment aussi d'elles-mêmes à l'heure du raid. */
@@ -24,7 +25,8 @@ export type RaidPatch = z.infer<typeof raidPatchSchema>;
 
 export const signupInputSchema = z.object({
   characterId: z.number().int(),
-  role: z.enum(ROLES),
+  /** Une spécialisation de la classe du personnage ; elle donne son rôle. */
+  spec: z.enum(SPEC_IDS),
   attendance: z.enum(ATTENDANCES),
   comment: z.string().trim().max(LIMITS.comment).default(''),
 });
@@ -38,6 +40,8 @@ export const signupSchema = z.object({
   character: characterSchema.nullable(),
   /** Vrai si l'utilisateur peut ouvrir la fiche de ce personnage. */
   sheetVisible: z.boolean(),
+  /** null pour une inscription d'avant ce choix : seul le rôle en est connu. */
+  spec: z.enum(SPEC_IDS).nullable(),
   role: z.enum(ROLES),
   attendance: z.enum(ATTENDANCES),
   comment: z.string(),
@@ -73,11 +77,7 @@ export type RosterProposal = z.infer<typeof rosterProposalSchema>;
 
 export const publicationInputSchema = z.object({ published: z.boolean() });
 
-export const roleCountsSchema = z.object({
-  tank: z.number().int(),
-  healer: z.number().int(),
-  dps: z.number().int(),
-});
+export const roleCountsSchema = z.record(z.enum(ROLES), z.number().int());
 
 export const raidSummarySchema = z.object({
   id: z.string(),

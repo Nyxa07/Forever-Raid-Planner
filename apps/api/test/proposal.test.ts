@@ -24,7 +24,7 @@ async function setupProposal() {
     const idOf = async (n: number) =>
       (await read()).signups.find((s) => s.character?.id === n)?.id ?? 0;
     const signUp = async (n: number, over: Partial<SignupInput> = {}) => {
-      const input = { characterId: n, role: 'dps', attendance: 'present', ...over };
+      const input = { characterId: n, spec: 'warrior-fury', attendance: 'present', ...over };
       await player(n).call('PUT', `${url}/signup`, input);
       return idOf(n);
     };
@@ -53,7 +53,7 @@ describe('proposition de groupes', () => {
     const { open, owner } = await setupProposal();
     const raid = await open();
     const [a, b, c] = [
-      await raid.signUp(2, { role: 'tank' }),
+      await raid.signUp(2, { spec: 'warrior-protection' }),
       await raid.signUp(3, { attendance: 'maybe' }),
       await raid.signUp(4),
     ];
@@ -92,7 +92,7 @@ describe('proposition de groupes', () => {
     const next = await open({ startsAt: NEXT_WEDNESDAY });
     const [same, otherRole, back] = [
       await next.signUp(2),
-      await next.signUp(3, { role: 'healer' }),
+      await next.signUp(3, { spec: 'warrior-protection' }),
       await next.signUp(4, { attendance: 'maybe' }),
     ];
     const { groups, previousStartsAt } = await next.propose();

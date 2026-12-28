@@ -62,7 +62,12 @@ export function canComplete(roster: Roster, { signups, raidSize }: RaidDetail): 
 
 export function countByRole(signups: Signup[]): RaidDetail['presentByRole'] {
   const count = (role: Role) => signups.filter((signup) => signup.role === role).length;
-  return { tank: count('tank'), healer: count('healer'), dps: count('dps') };
+  return {
+    tank: count('tank'),
+    healer: count('healer'),
+    melee: count('melee'),
+    ranged: count('ranged'),
+  };
 }
 
 /** Un nom complet par ligne, pour inviter en jeu. */

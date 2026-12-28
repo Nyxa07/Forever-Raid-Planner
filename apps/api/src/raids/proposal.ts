@@ -1,7 +1,7 @@
 import type { RosterProposal } from '@frp/shared';
 import { and, desc, eq, isNotNull, lt, ne, or } from 'drizzle-orm';
 import type { DbOrTx } from '../db/index.ts';
-import { characters, groupMembers, groups, raids, sheets, signups } from '../db/schema.ts';
+import { characters, groupMembers, groups, raids, signups } from '../db/schema.ts';
 import { findManagedRaid, type RaidRow, raidsSeenBy } from './access.ts';
 import { compose, type Player } from './compose.ts';
 import { getRoster } from './queries.ts';
@@ -13,14 +13,13 @@ export function proposeRoster(db: DbOrTx, raidId: string, userId: number): Roste
   const previous = findPrevious(db, raid, userId);
   const previousPlaces = previous ? listPlaces(db, previous.id) : [];
   const players = db
-    .select({ signup: signups, classId: characters.classId, talents: sheets.specializations })
+    .select({ signup: signups, classId: characters.classId })
     .from(signups)
     .leftJoin(characters, eq(characters.id, signups.characterId))
-    .leftJoin(sheets, eq(sheets.characterId, characters.id))
     .where(and(eq(signups.raidId, raidId), ne(signups.attendance, 'absent')))
     .orderBy(signups.id)
     .all()
-    .map(({ signup, classId, talents }): Player => {
+    .map(({ signup, classId }): Player => {
       const place = previousPlaces.find(
         (p) => p.userId === signup.userId && p.role === signup.role,
       );
@@ -28,7 +27,6 @@ export function proposeRoster(db: DbOrTx, raidId: string, userId: number): Roste
         signupId: signup.id,
         role: signup.role,
         classId,
-        trees: (talents ?? []).flatMap(({ trees }) => trees[0]?.id ?? []),
         maybe: signup.attendance === 'maybe',
         previousGroup: place?.group ?? null,
       };

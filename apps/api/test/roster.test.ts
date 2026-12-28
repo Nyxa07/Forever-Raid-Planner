@@ -43,7 +43,7 @@ describe('groupes', () => {
     const other = (await owner.call('POST', '/api/raids', raidInput())).json();
     const elsewhere = await owner.call('PUT', `/api/raids/${other.id}/signup`, {
       characterId: 1,
-      role: 'dps',
+      spec: 'warrior-fury',
       attendance: 'present',
     });
 

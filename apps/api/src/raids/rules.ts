@@ -2,14 +2,9 @@ import type { InstanceId, Role } from '@frp/shared';
 
 /** Joueurs visés par une règle : ceux qui remplissent toutes les conditions données. */
 export interface Profile {
-  /** Rôle choisi à l'inscription. */
+  /** Rôle que donne la spécialisation choisie à l'inscription. */
   role?: Role;
   classIds?: number[];
-  /**
-   * Arbres de talents principaux, d'une spécialisation active ou non : Blizzard ne dit que celle de la
-   * dernière déconnexion, alors que le rôle choisi annonce celle qui servira.
-   */
-  trees?: number[];
 }
 
 /**
@@ -18,8 +13,8 @@ export interface Profile {
  * s'additionnent, une fois par joueur visé.
  */
 export interface Rules {
-  /** Nombre conseillé, s'il faut choisir : jusqu'à `min`, avant les DPS ; au-delà de `max`, après. */
-  counts: Record<'tank' | 'healer', { min: number; max: number }>;
+  /** Nombre conseillé, s'il faut choisir : jusqu'à `min`, avant les autres ; au-delà de `max`, après. */
+  counts: Partial<Record<Role, { min: number; max: number }>>;
   /** Répartir ces joueurs entre les groupes : chaque paire réunie coûte `weight`. */
   spread: Record<string, { who: Profile; weight: number }>;
   /**
@@ -30,25 +25,13 @@ export interface Rules {
 }
 
 /** Ce qu'un raid change : une règle du même nom est remplacée, une autre ajoutée. Poids 0 : retirée. */
-export interface RuleChanges extends Partial<Omit<Rules, 'counts'>> {
-  counts?: Partial<Rules['counts']>;
-}
+export type RuleChanges = Partial<Rules>;
 
 /** Identifiants de Blizzard. */
-export const CLASS = {
-  warrior: 1,
-  paladin: 2,
-  hunter: 3,
-  rogue: 4,
-  priest: 5,
-  shaman: 7,
-  warlock: 9,
-};
-export const TREE = { feral: 134, enhancement: 373 };
+export const CLASS = { warrior: 1, paladin: 2, hunter: 3, priest: 5, shaman: 7, warlock: 9 };
 
 const TANK: Profile = { role: 'tank' };
 const HEALER: Profile = { role: 'healer' };
-const HUNTER: Profile = { classIds: [CLASS.hunter] };
 
 /** En Forever, la plupart des buffs touchent tout le raid. Ces règles suivent ceux limités au groupe. */
 const DEFAULT_RULES: Omit<Rules, 'counts'> = {
@@ -60,19 +43,13 @@ const DEFAULT_RULES: Omit<Rules, 'counts'> = {
     tankAura: { who: TANK, near: { classIds: [CLASS.paladin] }, weight: 20 },
     tankBloodPact: { who: TANK, near: { classIds: [CLASS.warlock] }, weight: 15 },
     healerManaTotem: { who: HEALER, near: { classIds: [CLASS.shaman] }, weight: 12 },
-    // Un prêtre inscrit en DPS est un prêtre Ombre.
-    tankVampiricEmbrace: { who: TANK, near: { role: 'dps', classIds: [CLASS.priest] }, weight: 5 },
-    // Le hurlement augmente les dégâts physiques : ces classes, et ces arbres pour les autres.
-    meleeHowl: {
-      who: { role: 'dps', classIds: [CLASS.warrior, CLASS.paladin, CLASS.rogue] },
-      near: HUNTER,
-      weight: 2,
+    // Un prêtre à distance est un prêtre Ombre.
+    tankVampiricEmbrace: {
+      who: TANK,
+      near: { role: 'ranged', classIds: [CLASS.priest] },
+      weight: 5,
     },
-    hybridMeleeHowl: {
-      who: { role: 'dps', trees: [TREE.feral, TREE.enhancement] },
-      near: HUNTER,
-      weight: 2,
-    },
+    meleeHowl: { who: { role: 'melee' }, near: { classIds: [CLASS.hunter] }, weight: 2 },
   },
 };
 

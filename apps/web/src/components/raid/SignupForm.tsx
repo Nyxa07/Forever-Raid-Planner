@@ -1,25 +1,35 @@
 import {
   ATTENDANCE_LABELS,
-  type Character,
   LIMITS,
-  ROLES,
-  type Role,
+  type OwnCharacter,
   type Signup,
   type SignupInput,
+  SPECS,
+  type SpecId,
+  specsOf,
 } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, Fragment, type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router';
 import { loginUrl } from '../../lib/api.ts';
-import { charactersQuery } from '../../lib/characters.ts';
+import { charactersQuery, lastPlayedSpec } from '../../lib/characters.ts';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';
-import { RoleLabel } from './RoleIcon.tsx';
+import { RoleIcon } from './RoleIcon.tsx';
 
-const ROLE_OPTIONS = Object.fromEntries(
-  ROLES.map((role) => [role, <RoleLabel key={role} role={role} />]),
-) as Record<Role, ReactNode>;
+const specOptions = (classId: number) =>
+  Object.fromEntries(
+    specsOf(classId).map((id) => {
+      const { role, name } = SPECS[id];
+      return [
+        id,
+        <Fragment key={id}>
+          <RoleIcon role={role} /> {name}
+        </Fragment>,
+      ];
+    }),
+  ) as Record<SpecId, ReactNode>;
 
 interface Props {
   raidId: string;
@@ -64,19 +74,28 @@ function SignupFields({
   onSaved,
   onCancel,
   characters,
-}: Props & { characters: [Character, ...Character[]] }) {
-  const [characterId, setCharacterId] = useState(
-    () => (characters.find((c) => c.id === mine?.character?.id) ?? characters[0]).id,
+}: Props & { characters: [OwnCharacter, ...OwnCharacter[]] }) {
+  const [character, setCharacter] = useState(
+    () => characters.find((c) => c.id === mine?.character?.id) ?? characters[0],
   );
-  // Pas de rôle par défaut : un clic de plus vaut mieux qu'un soigneur inscrit en DPS.
-  const [role, setRole] = useState<Role | null>(mine?.role ?? null);
+  const specFor = (of: OwnCharacter) =>
+    (of.id === mine?.character?.id && mine.spec) || lastPlayedSpec(of);
+  const [spec, setSpec] = useState(() => specFor(character));
   const [attendance, setAttendance] = useState(mine?.attendance ?? 'present');
   const [comment, setComment] = useState(mine?.comment ?? '');
   const save = useRaidMutation((input: SignupInput) => raidApi.signUp(raidId, input));
 
+  function selectCharacter(id: number) {
+    const selected = characters.find((c) => c.id === id) ?? character;
+    setCharacter(selected);
+    setSpec(specFor(selected));
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (role) save.mutate({ characterId, role, attendance, comment }, { onSuccess: onSaved });
+    if (!spec) return;
+    const input = { characterId: character.id, spec, attendance, comment };
+    save.mutate(input, { onSuccess: onSaved });
   }
 
   return (
@@ -84,8 +103,8 @@ function SignupFields({
       <Field label="Personnage">
         <select
           className={inputClass}
-          value={characterId}
-          onChange={(e) => setCharacterId(Number(e.target.value))}
+          value={character.id}
+          onChange={(e) => selectCharacter(Number(e.target.value))}
         >
           {characters.map((c) => (
             <option key={c.id} value={c.id}>
@@ -94,7 +113,12 @@ function SignupFields({
           ))}
         </select>
       </Field>
-      <ChoiceGroup legend="Rôle" options={ROLE_OPTIONS} value={role} onChange={setRole} />
+      <ChoiceGroup
+        legend="Spécialisation"
+        options={specOptions(character.classId)}
+        value={spec}
+        onChange={setSpec}
+      />
       <ChoiceGroup
         legend="Présence"
         options={ATTENDANCE_LABELS}

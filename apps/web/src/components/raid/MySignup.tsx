@@ -1,4 +1,4 @@
-import type { RaidDetail, Signup } from '@frp/shared';
+import { type RaidDetail, type Signup, SPECS } from '@frp/shared';
 import { useState } from 'react';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ConfirmButton } from '../ConfirmButton.tsx';
@@ -43,6 +43,7 @@ function Summary({ raid, mine, onEdit }: { raid: RaidDetail; mine: Signup; onEdi
         <p className="flex flex-wrap items-center gap-2">
           <CharacterName signup={mine} />
           <RoleLabel role={mine.role} />
+          {mine.spec && <span className="text-muted">{SPECS[mine.spec].name}</span>}
           <AttendanceBadge attendance={mine.attendance} />
         </p>
         {mine.comment && <p className="text-sm italic wrap-anywhere">« {mine.comment} »</p>}

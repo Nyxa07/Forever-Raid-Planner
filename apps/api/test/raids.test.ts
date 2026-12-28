@@ -21,7 +21,7 @@ describe('raids', () => {
       isOwner: true,
       isManager: true,
       managers: [{ name: 'Joueur1', isOwner: true }],
-      presentByRole: { tank: 0, healer: 0, dps: 0 },
+      presentByRole: { tank: 0, healer: 0, melee: 0, ranged: 0 },
       myAttendance: null,
       signups: [],
       rosterPublished: false,
@@ -87,8 +87,8 @@ describe('raids', () => {
 
   it("liste les raids gérés ou rejoints, à venir d'abord, puis passés depuis moins de 30 jours", async () => {
     const { clock, join, login, owner } = await setupRaid();
-    const player = await join(2, { role: 'tank' });
-    await join(3, { role: 'healer', attendance: 'maybe' });
+    const player = await join(2, { spec: 'warrior-protection' });
+    await join(3, { attendance: 'maybe' });
     for (const [title, startsAt] of [
       ['Passé', '2027-01-20T20:00:00.000Z'],
       ['Récent', '2027-02-10T20:00:00.000Z'],
@@ -107,7 +107,7 @@ describe('raids', () => {
         raidSize: 20,
         status: 'open',
         signupsOpen: true,
-        presentByRole: { tank: 1, healer: 0, dps: 0 },
+        presentByRole: { tank: 1, healer: 0, melee: 0, ranged: 0 },
         isManager: false,
         myAttendance: 'present',
       },

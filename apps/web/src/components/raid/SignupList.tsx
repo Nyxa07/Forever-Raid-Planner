@@ -21,7 +21,7 @@ export function SignupList({ raid }: { raid: RaidDetail }) {
       {raid.signups.length === 0 ? (
         <p className="text-sm text-muted">Personne pour l'instant. Partage le lien du raid.</p>
       ) : (
-        <div className="grid items-start gap-3 lg:grid-cols-3">
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ROLES.map((role) => (
             <RoleCard
               key={role}

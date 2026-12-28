@@ -36,6 +36,13 @@
       "when": 1798456826598,
       "tag": "0004_guildes_et_fiches",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798463527812,
+      "tag": "0005_specialisations",
+      "breakpoints": true
     }
   ]
 }

@@ -19,7 +19,7 @@ const roster: Roster = {
   bench: [4],
 };
 
-function signup(id: number, role: Role = 'dps', attendance: Attendance = 'present'): Signup {
+function signup(id: number, role: Role = 'melee', attendance: Attendance = 'present'): Signup {
   return {
     id,
     userId: id,
@@ -35,6 +35,7 @@ function signup(id: number, role: Role = 'dps', attendance: Attendance = 'presen
       rulesetName: null,
       guild: null,
     },
+    spec: null,
     role,
     attendance,
     comment: '',
@@ -87,7 +88,7 @@ describe('groupes', () => {
 
 describe('inscrits', () => {
   it('ne propose pas de placer un absent', () => {
-    const signups = [signup(8, 'dps', 'absent'), signup(9, 'dps', 'maybe')];
+    const signups = [signup(8, 'melee', 'absent'), signup(9, 'melee', 'maybe')];
     expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9]);
   });
 
@@ -101,8 +102,8 @@ describe('inscrits', () => {
   });
 
   it('range par rôle les joueurs à placer', () => {
-    const signups = [signup(7), signup(8, 'healer'), signup(9, 'tank')];
-    expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9, 8, 7]);
+    const signups = [signup(6, 'ranged'), signup(7), signup(8, 'healer'), signup(9, 'tank')];
+    expect(unplacedSignups(roster, signups).map((s) => s.id)).toEqual([9, 8, 7, 6]);
   });
 
   it("range un groupe par rôle, puis dans son ordre, et ignore un joueur qui s'est retiré", () => {
@@ -114,7 +115,8 @@ describe('inscrits', () => {
     expect(countByRole([signup(1, 'tank'), signup(2), signup(3)])).toEqual({
       tank: 1,
       healer: 0,
-      dps: 2,
+      melee: 2,
+      ranged: 0,
     });
   });
 

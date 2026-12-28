@@ -31,7 +31,11 @@ async function setupGuildRaid() {
   const created = await owner.call('POST', '/api/raids', raidInput({ guildId: 5 }));
   const url = `/api/raids/${created.json().id}`;
   const signup = (player: Player, characterId: number) =>
-    player.call('PUT', `${url}/signup`, { characterId, role: 'dps', attendance: 'present' });
+    player.call('PUT', `${url}/signup`, {
+      characterId,
+      spec: 'warrior-fury',
+      attendance: 'present',
+    });
   const titles = async (player: Player) =>
     (await player.call('GET', '/api/raids')).json().map((r: RaidSummary) => r.title);
   return { ...ctx, accounts, blizzard, owner, guildmate, outsider, created, url, signup, titles };

@@ -23,9 +23,14 @@ export const GROUP_SIZE = 5;
 /** Nombre de groupes d'un raid : de quoi asseoir tout le monde, le dernier pouvant être incomplet. */
 export const groupCount = (raidSize: number) => Math.ceil(raidSize / GROUP_SIZE);
 
-export const ROLES = ['tank', 'healer', 'dps'] as const;
+export const ROLES = ['tank', 'healer', 'melee', 'ranged'] as const;
 export type Role = (typeof ROLES)[number];
-export const ROLE_LABELS: Record<Role, string> = { tank: 'Tank', healer: 'Soin', dps: 'DPS' };
+export const ROLE_LABELS: Record<Role, string> = {
+  tank: 'Tank',
+  healer: 'Soin',
+  melee: 'DPS mêlée',
+  ranged: 'DPS distance',
+};
 
 export const ATTENDANCES = ['present', 'maybe', 'absent'] as const;
 export type Attendance = (typeof ATTENDANCES)[number];

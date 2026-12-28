@@ -55,3 +55,35 @@ it('reprend les guildes recopiées sur les personnages, sans perdre les inscript
   expect(await db.query.signups.findMany()).toMatchObject([{ characterId: 2 }]);
   expect(db.$client.pragma('foreign_key_check')).toEqual([]);
 });
+
+it('répartit les anciens DPS entre mêlée et distance', async () => {
+  const [WARRIOR, MAGE, SHAMAN, DRUID] = [1, 8, 7, 11];
+  const signup = (id: number, classId: number, role: string, mainTree?: number) => `
+    insert into users values (${id}, 'bnet${id}', 'Joueur#${id}', 0);
+    insert into characters (id, user_id, name, surname, slug, level, class_id, class_name, race_name, faction, refreshed_at) values (${id}, ${id}, 'Perso${id}', '', 'p${id}', 60, ${classId}, '', '', 'HORDE', 0);
+    insert into signups values (${id}, 'r', ${id}, ${id}, '${role}', 'present', '', 0);
+    ${
+      mainTree
+        ? `insert into sheets (character_id, equipment, specializations, professions, complete, checked_at) values (${id}, '[]', '[{"isActive":false,"trees":[{"id":134}]},{"isActive":true,"trees":[{"id":${mainTree}},{"id":373}]}]', '[]', 1, 0);`
+        : ''
+    }`;
+  const path = oldDb(
+    5,
+    `insert into users values (99, 'bnet', 'Nyxa#1', 0);
+    insert into raids (id, owner_id, title, instance, starts_at, raid_size) values ('r', 99, 'Raid', 'other', 0, 40);
+    ${signup(1, WARRIOR, 'dps')} ${signup(2, MAGE, 'dps')} ${signup(3, SHAMAN, 'dps', 373)}
+    ${signup(4, DRUID, 'dps', 574)} ${signup(5, DRUID, 'dps')} ${signup(6, WARRIOR, 'tank')}`,
+  );
+  const db = openDb(path);
+  onTestFinished(() => void db.$client.close());
+  const migrated = await db.query.signups.findMany();
+  expect(migrated.map((s) => s.role)).toEqual([
+    'melee',
+    'ranged',
+    'melee',
+    'ranged',
+    'ranged',
+    'tank',
+  ]);
+  expect(migrated.every((s) => s.spec === null)).toBe(true);
+});

@@ -71,6 +71,20 @@ describe("fiche d'un personnage", () => {
     });
   });
 
+  it('dit à son joueur, pour s’inscrire, la spécialisation jouée en dernier', async () => {
+    const { bnet, me, read } = await setupSheets();
+    const mainTree = async () => (await me.call('GET', '/api/characters')).json()[0].mainTreeId;
+    expect(await mainTree()).toBeNull();
+    const specialization = (id: number, isActive: boolean) => ({
+      isActive,
+      trees: [{ id, name: '', points: 31 }],
+    });
+    const specializations = [specialization(26, false), specialization(257, true)];
+    bnet.sheet = async () => sheet(['HEAD:60'], { specializations });
+    await read(me, 1);
+    expect(await mainTree()).toBe(257);
+  });
+
   it('fait la moyenne des niveaux connus, hors chemise, tabard et munitions', async () => {
     const { bnet, me, read } = await setupSheets();
     const worn = sheet(['HEAD:66', 'CHEST:71', 'LEGS:999', 'SHIRT:1', 'TABARD:1', 'AMMO:998']);
@@ -112,7 +126,11 @@ describe("fiche d'un personnage", () => {
     const { id } = (await me.call('POST', '/api/raids', raidInput())).json();
     const url = `/api/raids/${id}`;
     const signUp = (player: Player, characterId: number) =>
-      player.call('PUT', `${url}/signup`, { characterId, role: 'dps', attendance: 'present' });
+      player.call('PUT', `${url}/signup`, {
+        characterId,
+        spec: 'warrior-fury',
+        attendance: 'present',
+      });
     await signUp(rival, 3);
     await signUp(loner, 4);
     await signUp(guildmate, 2);

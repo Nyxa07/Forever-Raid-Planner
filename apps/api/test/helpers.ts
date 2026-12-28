@@ -138,7 +138,7 @@ export async function setupRaid() {
   const signup = (player: Player, characterId: number, over: Partial<SignupInput> = {}) =>
     player.call('PUT', `${url}/signup`, {
       characterId,
-      role: 'dps',
+      spec: 'warrior-fury',
       attendance: 'present',
       ...over,
     });

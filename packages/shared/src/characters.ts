@@ -29,6 +29,13 @@ export const characterSchema = z.object({
 });
 export type Character = z.infer<typeof characterSchema>;
 
+/** Un personnage de l'utilisateur, avec de quoi préremplir son inscription. */
+export const ownCharacterSchema = characterSchema.extend({
+  /** Arbre principal de sa spécialisation à sa dernière déconnexion ; null si l'app l'ignore. */
+  mainTreeId: z.number().int().nullable(),
+});
+export type OwnCharacter = z.infer<typeof ownCharacterSchema>;
+
 export const equipmentItemSchema = z.object({
   slot: z.string(),
   slotName: z.string(),

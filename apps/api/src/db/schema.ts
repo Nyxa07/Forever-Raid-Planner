@@ -5,6 +5,7 @@ import type {
   Profession,
   RaidStatus,
   Role,
+  SpecId,
   Specialization,
 } from '@frp/shared';
 import { sql } from 'drizzle-orm';
@@ -136,6 +137,9 @@ export const signups = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     characterId: integer('character_id').references(() => characters.id, { onDelete: 'set null' }),
+    /** null pour une inscription d'avant ce choix. */
+    spec: text('spec').$type<SpecId>(),
+    /** Celui de `spec`, enregistré pour compter en SQL et pour les anciennes inscriptions. */
     role: text('role').$type<Role>().notNull(),
     attendance: text('attendance').$type<Attendance>().notNull(),
     comment: text('comment').notNull().default(''),

@@ -7,6 +7,7 @@ import {
   formatDay,
   formatPeriod,
 } from '../../lib/agenda.ts';
+import { countPresent } from '../../lib/raids.ts';
 import { Badge } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
 import { RaidBadges } from './RaidBadges.tsx';
@@ -73,7 +74,6 @@ function Day({ day }: { day: AgendaDay }) {
 }
 
 function AgendaCard({ raid }: { raid: AgendaRaid }) {
-  const { tank, healer, dps } = raid.presentByRole;
   const isCancelled = raid.status === 'cancelled';
   const awaitsAnswer = raid.signupsOpen && !raid.myAttendance;
   return (
@@ -85,7 +85,7 @@ function AgendaCard({ raid }: { raid: AgendaRaid }) {
       <p className="flex flex-wrap justify-between gap-x-2 text-muted">
         <span>{parisTime(raid.startsAt)}</span>
         <span>
-          {tank + healer + dps}/{raid.raidSize}
+          {countPresent(raid)}/{raid.raidSize}
           <span className="sr-only"> présents</span>
         </span>
       </p>

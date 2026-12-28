@@ -1,4 +1,4 @@
-import { characterSchema, characterSheetSchema } from '@frp/shared';
+import { characterSheetSchema, ownCharacterSchema } from '@frp/shared';
 import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
 import { currentUser } from '../auth/routes.ts';
@@ -10,7 +10,7 @@ export function characterRoutes(app: App, deps: Deps) {
 
   app.get(
     '/api/characters',
-    { schema: { response: { 200: z.array(characterSchema) } } },
+    { schema: { response: { 200: z.array(ownCharacterSchema) } } },
     async (req) => listCharacters(deps.db, currentUser(req).id),
   );
 

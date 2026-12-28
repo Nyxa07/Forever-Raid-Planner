@@ -1,4 +1,4 @@
-import { ATTENDANCE_LABELS, type Signup } from '@frp/shared';
+import { ATTENDANCE_LABELS, type Signup, SPECS } from '@frp/shared';
 import { ClassName } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
 import { RoleIcon } from './RoleIcon.tsx';
@@ -12,12 +12,17 @@ export function CharacterName({ signup }: { signup: Signup }) {
   return <ClassName classId={signup.character.classId}>{signup.character.fullName}</ClassName>;
 }
 
-/** « Pseudo · Mage 60 » */
-function details({ playerName, character }: Signup): string {
-  return character ? `${playerName} · ${character.className} ${character.level}` : playerName;
+/** « Pseudo · Mage 60 · Givre » */
+function details({ playerName, character, spec }: Signup): string {
+  const parts = [
+    playerName,
+    character && `${character.className} ${character.level}`,
+    spec && SPECS[spec].name,
+  ];
+  return parts.filter(Boolean).join(' · ');
 }
 
-/** Identité d'un inscrit : personnage, joueur, classe et niveau, et présence si elle est incertaine. */
+/** Identité d'un inscrit, sa spécialisation, et sa présence si elle est incertaine. */
 export function SignupLabel({ signup, showRole }: { signup: Signup; showRole?: boolean }) {
   const { role, attendance, comment } = signup;
   return (

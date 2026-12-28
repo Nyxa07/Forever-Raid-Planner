@@ -26,9 +26,10 @@ import { findRaid, type RaidAccess, type RaidRow, raidsSeenBy, signupsOpen } fro
 const LISTED_AFTER_MS = 30 * 86_400_000;
 
 type RoleCounts = RaidSummary['presentByRole'];
+const nobody = (): RoleCounts => ({ tank: 0, healer: 0, melee: 0, ranged: 0 });
 
 function presentByRole(db: DbOrTx, raidIds: string[]): Map<string, RoleCounts> {
-  const counts = new Map(raidIds.map((id) => [id, { tank: 0, healer: 0, dps: 0 }]));
+  const counts = new Map(raidIds.map((id) => [id, nobody()]));
   const rows = db
     .select({ raidId: signups.raidId, role: signups.role, total: count() })
     .from(signups)
@@ -55,7 +56,7 @@ function toSummaries(db: DbOrTx, list: RaidAccess[], now: Date): RaidSummary[] {
     raidSize: raid.raidSize,
     status: raid.status,
     signupsOpen: signupsOpen(raid, now),
-    presentByRole: counts.get(raid.id) ?? { tank: 0, healer: 0, dps: 0 },
+    presentByRole: counts.get(raid.id) ?? nobody(),
     isManager,
     myAttendance,
   }));
@@ -141,6 +142,7 @@ function listSignups(
       playerName: displayName(user),
       character: character && toCharacterDto(character, guild),
       sheetVisible: character !== null && (isManager || canView(character)),
+      spec: signup.spec,
       role: signup.role,
       attendance: signup.attendance,
       comment: signup.comment,
