@@ -100,6 +100,7 @@ describe('raids', () => {
         startsAt: '2027-01-13T19:30:00.000Z',
         raidSize: 20,
         status: 'open',
+        signupsOpen: true,
         presentByRole: { tank: 1, healer: 0, dps: 0 },
         isManager: false,
         myAttendance: 'present',

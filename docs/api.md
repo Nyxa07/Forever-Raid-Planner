@@ -32,8 +32,9 @@ qui n'a aucun personnage dans la guilde, sauf à ses gestionnaires et à ses ins
 qu'à une guilde dont on fait partie (400 `unknown_guild`). Un raid inconnu donne 404 `not_found`.
 
 **Liste.** `GET /api/raids` renvoie les raids gérés ou rejoints, à venir ou passés depuis moins de 30
-jours, et les raids à venir réservés aux guildes de l'utilisateur ; du plus proche au plus lointain,
-puis les passés du plus récent au plus ancien.
+jours, et les raids réservés aux guildes de l'utilisateur, à venir ou de la semaine en cours, qui va
+du mercredi au mardi en heure de Paris ; du plus proche au plus lointain, puis les passés du plus
+récent au plus ancien.
 
 **Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Un
 personnage de niveau inférieur à 10 n'a pas de fiche, donc pas de guilde connue.

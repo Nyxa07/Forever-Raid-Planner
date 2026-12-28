@@ -1,5 +1,12 @@
-import type { RaidDetail, RaidSummary, Roster } from '@frp/shared';
-import { and, count, eq, gt, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
+import {
+  fromParisInput,
+  parisDay,
+  type RaidDetail,
+  type RaidSummary,
+  type Roster,
+  raidWeekStart,
+} from '@frp/shared';
+import { and, count, eq, gt, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { displayName } from '../auth/sessions.ts';
 import { equipmentUnavailable } from '../characters/equipment.ts';
 import { findGuildName, toCharacterDto } from '../characters/store.ts';
@@ -35,7 +42,7 @@ function presentByRole(db: DbOrTx, raidIds: string[]): Map<string, RoleCounts> {
   return counts;
 }
 
-function toSummaries(db: DbOrTx, list: RaidAccess[]): RaidSummary[] {
+function toSummaries(db: DbOrTx, list: RaidAccess[], now: Date): RaidSummary[] {
   const counts = presentByRole(
     db,
     list.map(({ raid }) => raid.id),
@@ -47,6 +54,7 @@ function toSummaries(db: DbOrTx, list: RaidAccess[]): RaidSummary[] {
     startsAt: raid.startsAt.toISOString(),
     raidSize: raid.raidSize,
     status: raid.status,
+    signupsOpen: signupsOpen(raid, now),
     presentByRole: counts.get(raid.id) ?? { tank: 0, healer: 0, dps: 0 },
     isManager,
     myAttendance,
@@ -54,33 +62,34 @@ function toSummaries(db: DbOrTx, list: RaidAccess[]): RaidSummary[] {
 }
 
 /**
- * Raids gérés ou rejoints, et raids à venir de ses guildes : à venir du plus proche au plus lointain,
- * puis passés récents.
+ * Raids gérés ou rejoints, et raids de ses guildes depuis le début de la semaine : à venir du plus
+ * proche au plus lointain, puis passés récents.
  */
 export function listRaids(db: DbOrTx, userId: number, now: Date): RaidSummary[] {
   const { query, isManager, isGuildmate } = raidsSeenBy(db, userId);
+  const week = raidWeekStart(parisDay(now.toISOString()));
+  const weekStartsAt = new Date(fromParisInput(`${week}T00:00`));
   const list = query
     .where(
       and(
         gt(raids.startsAt, new Date(now.getTime() - LISTED_AFTER_MS)),
-        or(isManager, isNotNull(signups.id), and(isGuildmate, gt(raids.startsAt, now))),
+        or(isManager, isNotNull(signups.id), and(isGuildmate, gte(raids.startsAt, weekStartsAt))),
       ),
     )
     .orderBy(lte(raids.startsAt, now), sql`abs(${raids.startsAt} - ${now.getTime()})`)
     .all();
-  return toSummaries(db, list);
+  return toSummaries(db, list, now);
 }
 
 export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): RaidDetail {
   const access = findRaid(db, raidId, userId);
   const { raid, isOwner, isManager } = access;
-  const [summary] = toSummaries(db, [access]) as [RaidSummary];
+  const [summary] = toSummaries(db, [access], now) as [RaidSummary];
   return {
     ...summary,
     description: raid.description,
     guildId: raid.guildId,
     guildName: raid.guildId === null ? null : findGuildName(db, raid.guildId),
-    signupsOpen: signupsOpen(raid, now),
     isOwner,
     managers: listManagers(db, raid),
     signups: listSignups(db, raidId),

@@ -1,10 +1,12 @@
 import { formatParis, INSTANCES, type RaidSummary } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { Agenda } from '../components/raid/Agenda.tsx';
 import { AttendanceBadge } from '../components/raid/AttendanceBadge.tsx';
 import { PresentCount } from '../components/raid/PresentCount.tsx';
 import { RaidBadges } from '../components/raid/RaidBadges.tsx';
 import { buttonClass, LoadState, Notice, PageTitle } from '../components/ui.tsx';
+import { agendaOf } from '../lib/agenda.ts';
 import { raidsQuery } from '../lib/raids.ts';
 
 export function RaidsPage() {
@@ -20,12 +22,17 @@ export function RaidsPage() {
       >
         Raids
       </PageTitle>
-      {query.data ? <RaidLists raids={query.data} /> : <LoadState query={query} />}
+      {query.data ? (
+        // L'heure du chargement : revenir sur l'onglet remet aussi à jour le jour et la semaine.
+        <RaidLists raids={query.data} now={query.dataUpdatedAt} />
+      ) : (
+        <LoadState query={query} />
+      )}
     </>
   );
 }
 
-function RaidLists({ raids }: { raids: RaidSummary[] }) {
+function RaidLists({ raids, now }: { raids: RaidSummary[]; now: number }) {
   if (raids.length === 0) {
     return (
       <Notice>
@@ -34,36 +41,21 @@ function RaidLists({ raids }: { raids: RaidSummary[] }) {
       </Notice>
     );
   }
-  const now = Date.now();
-  const upcoming = raids.filter((raid) => Date.parse(raid.startsAt) > now);
-  const past = raids.filter((raid) => Date.parse(raid.startsAt) <= now);
+  const { periods, older } = agendaOf(raids, now);
   return (
     <div className="space-y-8">
-      <RaidList title="À venir" raids={upcoming} empty="Aucun raid à venir." />
-      {past.length > 0 && <RaidList title="Passés" raids={past} />}
+      <Agenda periods={periods} />
+      {older.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Passés</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {older.map((raid) => (
+              <RaidCard key={raid.id} raid={raid} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
-  );
-}
-
-function RaidList({
-  title,
-  raids,
-  empty,
-}: {
-  title: string;
-  raids: RaidSummary[];
-  empty?: string;
-}) {
-  return (
-    <section>
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
-      {raids.length === 0 && <p className="text-sm text-muted">{empty}</p>}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {raids.map((raid) => (
-          <RaidCard key={raid.id} raid={raid} />
-        ))}
-      </ul>
-    </section>
   );
 }
 

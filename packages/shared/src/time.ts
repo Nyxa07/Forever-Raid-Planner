@@ -12,6 +12,12 @@ export function toParisInput(iso: string): string {
   return parts.format(new Date(iso)).replace(' ', 'T');
 }
 
+/** ISO UTC → jour de Paris. Il s'écrit « 2027-01-13 », et se compare donc comme du texte. */
+export const parisDay = (iso: string) => toParisInput(iso).slice(0, 10);
+
+/** ISO UTC → heure de Paris, « 20:30 ». */
+export const parisTime = (iso: string) => toParisInput(iso).slice(11, 16);
+
 /** Valeur d'un `<input type="datetime-local">` en heure de Paris → ISO UTC. */
 export function fromParisInput(local: string): string {
   const asUtc = Date.parse(`${local}Z`);
@@ -33,6 +39,15 @@ const long = new Intl.DateTimeFormat('fr-FR', {
   minute: '2-digit',
 });
 
+export const addDays = (day: string, count: number) =>
+  new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
+
+/** Le mercredi qui ouvre la semaine : c'est le jour où les verrouillages de raid se réinitialisent. */
+export const raidWeekStart = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 4) % 7));
+
+/** Le premier du mois s'écrit « 1er » ; `Intl` écrit « 1 ». */
+export const withFirst = (date: string) => date.replace(/(?<!\d)1(?!\d)/g, '1er');
+
 export function formatParis(iso: string): string {
-  return long.format(new Date(iso)).replace(' 1 ', ' 1er ');
+  return withFirst(long.format(new Date(iso)));
 }

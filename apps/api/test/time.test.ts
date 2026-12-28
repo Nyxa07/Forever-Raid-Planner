@@ -1,4 +1,4 @@
-import { formatParis, fromParisInput, toParisInput } from '@frp/shared';
+import { formatParis, fromParisInput, parisDay, parisTime, toParisInput } from '@frp/shared';
 import { expect, it } from 'vitest';
 
 it.each([
@@ -12,7 +12,13 @@ it.each([
   expect(toParisInput(iso)).toBe(local);
 });
 
+it("donne le jour et l'heure de Paris", () => {
+  expect(parisDay('2026-12-31T23:05:00.000Z')).toBe('2027-01-01');
+  expect(parisTime('2026-12-31T23:05:00.000Z')).toBe('00:05');
+});
+
 it('écrit le premier du mois à la française', () => {
   expect(formatParis('2027-01-01T19:30:00.000Z')).toBe('vendredi 1er janvier à 20:30');
+  expect(formatParis('2027-01-11T00:01:00.000Z')).toBe('lundi 11 janvier à 01:01');
   expect(formatParis('2027-01-21T19:30:00.000Z')).toBe('jeudi 21 janvier à 20:30');
 });

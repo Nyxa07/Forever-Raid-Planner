@@ -36,6 +36,8 @@ describe('jeu de données fictif', () => {
       [20, 'cancelled'],
       [20, 'open'],
       [40, 'open'],
+      // Déjà passé, mais cette semaine.
+      [20, 'open'],
     ]);
     expect(seen.every((r) => !r.isManager && r.myAttendance === null)).toBe(true);
 

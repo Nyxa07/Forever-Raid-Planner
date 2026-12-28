@@ -51,9 +51,13 @@ describe('raid de guilde', () => {
     }
   });
 
-  it("n'est plus listé une fois passé pour qui n'y a pas répondu", async () => {
-    const { clock, guildmate, owner, titles } = await setupGuildRaid();
-    clock.now = new Date('2027-01-14T12:00:00Z');
+  it("reste listé jusqu'au mardi pour qui n'y a pas répondu", async () => {
+    const { clock, guildmate, outsider, owner, titles } = await setupGuildRaid();
+    // Mardi 19 janvier à 23 h 59, heure de Paris, puis mercredi à minuit.
+    clock.now = new Date('2027-01-19T22:59:00Z');
+    expect(await titles(guildmate)).toEqual(['Hyjal du mercredi']);
+    expect(await titles(outsider)).toEqual([]);
+    clock.now = new Date('2027-01-19T23:00:00Z');
     expect(await titles(guildmate)).toEqual([]);
     expect(await titles(owner)).toEqual(['Hyjal du mercredi']);
   });

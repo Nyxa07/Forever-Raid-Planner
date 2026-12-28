@@ -2,9 +2,9 @@ import {
   type Attendance,
   fromParisInput,
   groupCount,
+  parisDay,
   type RaidInput,
   ROLES,
-  toParisInput,
 } from '@frp/shared';
 import { eq, notLike } from 'drizzle-orm';
 import { upsertUser } from '../src/auth/sessions.ts';
@@ -24,7 +24,7 @@ import { FICTIONAL, GUILD, OTHER_GUILD, PLAYERS } from './players.ts';
 const DAY_MS = 86_400_000;
 const daysAfter = (now: Date, days: number) => new Date(now.getTime() + days * DAY_MS);
 const eveningAfter = (now: Date, days: number) =>
-  fromParisInput(`${toParisInput(daysAfter(now, days).toISOString()).slice(0, 10)}T20:30`);
+  fromParisInput(`${parisDay(daysAfter(now, days).toISOString())}T20:30`);
 
 /** L'officier dont les vrais comptes gèrent aussi les raids. */
 const [OFFICER, SECOND_OFFICER] = PLAYERS.map((player) => player.bnetId) as [string, string];

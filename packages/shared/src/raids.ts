@@ -78,6 +78,8 @@ export const raidSummarySchema = z.object({
   startsAt: z.iso.datetime(),
   raidSize: z.number().int(),
   status: raidStatusSchema,
+  /** Vrai si l'utilisateur peut encore s'inscrire ou modifier son inscription. */
+  signupsOpen: z.boolean(),
   /** Inscrits présents, par rôle. */
   presentByRole: roleCountsSchema,
   isManager: z.boolean(),
@@ -90,8 +92,6 @@ export const raidDetailSchema = raidSummarySchema.extend({
   guildId: z.number().int().nullable(),
   /** null si le raid est ouvert, ou si plus aucun personnage connu n'est dans cette guilde. */
   guildName: z.string().nullable(),
-  /** Vrai si l'utilisateur peut encore s'inscrire ou modifier son inscription. */
-  signupsOpen: z.boolean(),
   isOwner: z.boolean(),
   managers: z.array(z.object({ userId: z.number().int(), name: z.string(), isOwner: z.boolean() })),
   signups: z.array(signupSchema),

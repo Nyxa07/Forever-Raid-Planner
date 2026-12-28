@@ -83,6 +83,8 @@ describe('inscriptions', () => {
       expect(res.json().code).toBe('signups_closed');
     }
     expect(await read(player)).toMatchObject({ signupsOpen: false, myAttendance: 'present' });
+    const [listed] = (await player.call('GET', '/api/raids')).json();
+    expect(listed).toMatchObject({ signupsOpen: false });
   });
 
   it('rouvre les inscriptions quand le raid est rouvert ou reporté', async () => {
