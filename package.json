@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w @frp/api\" \"npm run dev -w @frp/web\"",
-    "demo": "node apps/api/test/demo.ts",
+    "dev:reset": "npm run dev:reset -w @frp/api",
     "build": "npm run build -w @frp/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "biome check .",

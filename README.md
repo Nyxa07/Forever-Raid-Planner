@@ -8,23 +8,39 @@ Battle.net, puis le gestionnaire répartit les inscrits en groupes.
 
 Prérequis : Node 24.
 
+1. `npm install`
+2. `npm run dev`, puis ouvrir http://localhost:8100.
+
+Rien d'autre à configurer : l'app s'ouvre avec une guilde fictive, ses joueurs et ses raids. En
+local, « Se connecter » demande quel joueur être ; une fenêtre privée par joueur permet d'en être
+plusieurs à la fois.
+
+### Avec son compte Battle.net
+
 1. Créer un client sur le [portail développeur Battle.net](https://community.developer.battle.net/access/clients),
    avec `http://localhost:4100/auth/callback` comme Redirect URL.
-2. Copier `.env.example` vers `.env` et y renseigner `CLIENT_ID` et `CLIENT_SECRET`.
-3. `npm install`, puis `npm run dev`.
+2. Copier `.env.example` vers `.env`, y renseigner `CLIENT_ID` et `CLIENT_SECRET`, puis relancer.
 
-L'app est sur http://localhost:8100 et l'API sur http://localhost:4100. Si un port est pris, changer
-`WEB_PORT` ou `API_PORT` dans `.env` (changer `API_PORT` impose de mettre à jour la Redirect URL).
+La page de connexion propose alors aussi ce compte. Il garde ses vrais personnages, reçoit en plus un
+personnage de la guilde fictive, et gère une partie de ses raids.
+
+### Données locales
+
+Elles sont dans `data/dev`, créées au premier lancement puis conservées. Pour repartir de données
+neuves, avec des raids à venir : arrêter l'app, puis `npm run dev:reset`.
+
+L'API est sur http://localhost:4100. Si un port est pris, changer `WEB_PORT` ou `API_PORT` dans `.env`
+(changer `API_PORT` impose de mettre à jour la Redirect URL).
 
 ## Commandes
 
-| Commande              | Effet                                                                      |
-| --------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`         | API et front, avec rechargement                                            |
-| `npm run demo`        | App d'essai sur http://demo.localhost:8110, sans Battle.net ni base réelle |
-| `npm run check`       | Lint, types et tests                                                       |
-| `npm run format`      | Mise en forme                                                              |
-| `npm run db:generate` | Nouvelle migration après un changement de `apps/api/src/db/schema.ts`      |
+| Commande              | Effet                                                                 |
+| --------------------- | --------------------------------------------------------------------- |
+| `npm run dev`         | API et front, avec rechargement et joueurs fictifs                    |
+| `npm run dev:reset`   | Données locales remises à neuf                                        |
+| `npm run check`       | Lint, types et tests                                                  |
+| `npm run format`      | Mise en forme                                                         |
+| `npm run db:generate` | Nouvelle migration après un changement de `apps/api/src/db/schema.ts` |
 
 ## Héberger
 
@@ -45,6 +61,7 @@ et ne doivent pas être gardées plus de sept jours.
 
 - `packages/shared` : contrat entre l'API et le front (schémas Zod), données de jeu, fuseau horaire.
 - `apps/api` : Fastify et SQLite. `src/blizzard` est le seul endroit qui connaît l'API Blizzard.
+  `dev` contient les joueurs fictifs et la connexion sans mot de passe : l'image Docker ne l'inclut pas.
 - `apps/web` : React, Vite et Tailwind.
 
 ## Données Blizzard

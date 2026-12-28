@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file=../../.env --watch src/server.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch dev/server.ts",
+    "dev:reset": "node --env-file-if-exists=../../.env dev/reset.ts",
     "start": "node --env-file=../../.env src/server.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",

@@ -1,0 +1,49 @@
+import { dirname, join } from 'node:path';
+import { type App, buildApp } from './app.ts';
+import type { BlizzardClient } from './blizzard/client.ts';
+import type { Config } from './config.ts';
+import { backupDb } from './db/backup.ts';
+import type { Db } from './db/index.ts';
+import { runMaintenance } from './maintenance.ts';
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Lance l'API et son entretien quotidien. Commun au vrai serveur et à celui de développement, qui
+ * ajoute ses propres routes avec `extend`.
+ */
+export async function serve(
+  config: Config,
+  db: Db,
+  blizzard: BlizzardClient,
+  extend?: (app: App) => void,
+) {
+  const app = await buildApp(
+    { db, blizzard, config, now: () => new Date() },
+    {
+      level: 'info',
+      serializers: {
+        // Sans la query string : l'adresse de retour OAuth contient un code de connexion.
+        req: (req) => ({ method: req.method, url: req.url?.split('?')[0] }),
+      },
+    },
+  );
+  extend?.(app);
+
+  const backupDir = join(dirname(config.databasePath), 'backups');
+  const maintain = async () => {
+    try {
+      await runMaintenance(db, blizzard, new Date(), (err) =>
+        app.log.warn({ err }, 'personnage non rafraîchi'),
+      );
+      // Après la purge, pour ne pas sauvegarder des données à effacer.
+      backupDb(db, backupDir, new Date());
+    } catch (err) {
+      app.log.error({ err }, 'maintenance');
+    }
+  };
+  void maintain();
+  setInterval(maintain, DAY_MS).unref();
+
+  await app.listen({ port: config.apiPort, host: config.host });
+}
