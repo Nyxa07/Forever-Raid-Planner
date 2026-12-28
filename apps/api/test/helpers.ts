@@ -87,6 +87,7 @@ export const raidInput = (over: Partial<RaidInput> = {}) => ({
   instance: 'hyjal-summit',
   startsAt: '2027-01-13T19:30:00.000Z',
   raidSize: 20,
+  description: '',
   guildId: null,
   ...over,
 });

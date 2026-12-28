@@ -64,6 +64,12 @@ describe('raids', () => {
     });
     expect((await owner.call('PATCH', url, {})).statusCode).toBe(200);
 
+    // Un champ absent du PATCH garde sa valeur.
+    await owner.call('PATCH', url, { description: 'Potions' });
+    const closed = await owner.call('PATCH', url, { status: 'closed' });
+    expect(closed.json()).toMatchObject({ status: 'closed', description: 'Potions' });
+    await owner.call('PATCH', url, { status: 'open' });
+
     const past = await owner.call('PATCH', url, { startsAt: '2027-01-09T19:30:00.000Z' });
     expect(past.statusCode).toBe(400);
     expect(past.json().code).toBe('past_date');

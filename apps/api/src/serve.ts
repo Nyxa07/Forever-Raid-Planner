@@ -1,8 +1,7 @@
-import { dirname, join } from 'node:path';
 import { type App, buildApp } from './app.ts';
 import type { BlizzardClient } from './blizzard/client.ts';
 import type { Config } from './config.ts';
-import { backupDb } from './db/backup.ts';
+import { backupDb, backupDirOf, purgeBackups } from './db/backup.ts';
 import type { Db } from './db/index.ts';
 import { runMaintenance } from './maintenance.ts';
 
@@ -30,14 +29,16 @@ export async function serve(
   );
   extend?.(app);
 
-  const backupDir = join(dirname(config.databasePath), 'backups');
+  const backupDir = backupDirOf(config.databasePath);
   const maintain = async () => {
     try {
+      // D'abord : même si la suite échoue, ces données doivent disparaître à temps.
+      purgeBackups(backupDir, new Date());
       await runMaintenance(db, blizzard, new Date(), (err) =>
         app.log.warn({ err }, 'personnage non rafraîchi'),
       );
       // Après la purge, pour ne pas sauvegarder des données à effacer.
-      backupDb(db, backupDir, new Date());
+      backupDb(db.$client, backupDir, new Date());
     } catch (err) {
       app.log.error({ err }, 'maintenance');
     }

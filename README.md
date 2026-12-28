@@ -49,11 +49,11 @@ pointe vers le serveur et les ports 80 et 443 ouverts.
 
 1. Déclarer aussi `https://<domaine>/auth/callback` comme Redirect URL sur le portail Battle.net.
 2. Sur le serveur, cloner le dépôt et créer `.env` avec `CLIENT_ID`, `CLIENT_SECRET` et
-   `PUBLIC_URL=https://<domaine>`.
+   `PUBLIC_URL=https://<domaine>`, sans barre finale.
 3. `docker compose up -d --build`, puis `git pull` et la même commande à chaque mise à jour.
 
-La base est copiée chaque jour, sept jours de suite, à côté d'elle : cela protège d'une erreur, pas de
-la perte du serveur. Pour en récupérer une copie :
+La base est copiée chaque jour, et avant chaque migration, à côté d'elle ; les copies sont gardées sept
+jours. Cela protège d'une erreur, pas de la perte du serveur. Pour en récupérer une copie :
 `docker compose cp api:/app/data/backups ./sauvegardes`. Ces copies contiennent des données Blizzard
 et ne doivent pas être gardées plus de sept jours.
 

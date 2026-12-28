@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Faction } from '@frp/shared';
 import { z } from 'zod';
 
@@ -42,7 +43,7 @@ export interface BlizzardClient {
   exchangeCode(code: string): Promise<string>;
   account(userToken: string): Promise<{ id: string; battletag: string }>;
   accountCharacters(userToken: string): Promise<CharacterList>;
-  /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, ou partage désactivé. */
+  /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, partage désactivé, ou à tort. */
   character(slug: string): Promise<BlizzardCharacter | null>;
   equipment(slug: string): Promise<BlizzardItem[] | null>;
 }
@@ -60,6 +61,8 @@ const OAUTH = 'https://oauth.battle.net';
 const TIMEOUT_MS = 10_000;
 const MAX_CONCURRENT = 20;
 const DAY_MS = 86_400_000;
+/** Attentes avant de reposer une question refusée car trop de requêtes sont parties à la fois. */
+const RETRY_AFTER_MS = [1_000, 3_000];
 
 const named = z.object({ id: z.number(), name: z.string().nullish() });
 const factionField = z
@@ -117,14 +120,6 @@ function toCharacter(
   };
 }
 
-/** Garde les entrées valides : un personnage au format inattendu ne doit pas bloquer les autres. */
-function keepValid<T>(schema: z.ZodType<T>, entries: unknown[]): T[] {
-  return entries.flatMap((entry) => {
-    const parsed = schema.safeParse(entry);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
 export interface BlizzardOptions {
   clientId: string;
   clientSecret: string;
@@ -132,18 +127,41 @@ export interface BlizzardOptions {
   redirectUri: string;
   fetch?: typeof fetch;
   now?: () => number;
+  wait?: (ms: number) => Promise<void>;
+  /** Prévenu, une fois par cas, qu'une réponse n'a plus le format attendu. */
+  warn?: (message: string) => void;
 }
 
 export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   const { clientId, clientSecret, region, redirectUri } = options;
   const doFetch = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
+  const wait = options.wait ?? sleep;
+  const warn = options.warn ?? console.warn;
   const api = `https://${region}.api.blizzard.com`;
 
   let active = 0;
   const waiting: (() => void)[] = [];
-  let appToken: { value: string; expiresAt: number } | null = null;
+  let appToken: { value: Promise<string>; expiresAt: number } | null = null;
   const itemCache = new Map<string, { value: unknown; expiresAt: number }>();
+
+  const warned = new Set<string>();
+  /** Lit une réponse, ou null si son format a changé. Seuls les noms des champs sont journalisés. */
+  function read<T>(what: string, schema: z.ZodType<T>, body: unknown): T | null {
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return parsed.data;
+    const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))].join(
+      ', ',
+    );
+    const message = `Réponse Blizzard au format inattendu : ${what} (${fields})`;
+    if (!warned.has(message)) warn(message);
+    warned.add(message);
+    return null;
+  }
+
+  /** Garde les entrées valides : un personnage au format inattendu ne doit pas bloquer les autres. */
+  const keepValid = <T>(what: string, schema: z.ZodType<T>, entries: unknown[]): T[] =>
+    entries.flatMap((entry) => read(what, schema, entry) ?? []);
 
   async function request(url: string, init: RequestInit): Promise<Response> {
     if (active >= MAX_CONCURRENT) await new Promise<void>((resolve) => waiting.push(resolve));
@@ -172,12 +190,22 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     return z.object({ access_token: z.string(), expires_in: z.number() }).parse(await res.json());
   }
 
-  async function getAppToken(): Promise<string> {
-    if (!appToken || appToken.expiresAt <= now()) {
-      const t = await token({ grant_type: 'client_credentials' });
-      appToken = { value: t.access_token, expiresAt: now() + (t.expires_in - 300) * 1000 };
-    }
-    return appToken.value;
+  /** Un seul jeton demandé à la fois, partagé par toutes les requêtes qui l'attendent. */
+  function getAppToken(): Promise<string> {
+    if (appToken && appToken.expiresAt > now()) return appToken.value;
+    const requested = { value: Promise.resolve(''), expiresAt: Number.POSITIVE_INFINITY };
+    requested.value = token({ grant_type: 'client_credentials' }).then(
+      (t) => {
+        requested.expiresAt = now() + (t.expires_in - 300) * 1000;
+        return t.access_token;
+      },
+      (error) => {
+        appToken = null;
+        throw error;
+      },
+    );
+    appToken = requested;
+    return requested.value;
   }
 
   /** Renvoie null sur 404, lève BlizzardError sur tout autre échec. */
@@ -188,7 +216,13 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   ): Promise<unknown | null> {
     const url = `${api}${path}?namespace=${kind}-${region}&locale=fr_FR`;
     const bearer = userToken ?? (await getAppToken());
-    const res = await request(url, { headers: { authorization: `Bearer ${bearer}` } });
+    const ask = () => request(url, { headers: { authorization: `Bearer ${bearer}` } });
+    let res = await ask();
+    for (const delay of RETRY_AFTER_MS) {
+      if (res.status !== 429) break;
+      await wait(delay);
+      res = await ask();
+    }
     if (res.status === 404) return null;
     if (!res.ok) throw new BlizzardError(`Réponse ${res.status} de l'API Blizzard`, res.status);
     return res.json();
@@ -204,8 +238,8 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     const hit = itemCache.get(key);
     if (hit && hit.expiresAt > now()) return hit.value as T | null;
     try {
-      const parsed = schema.safeParse(await get(path, kind));
-      const value = parsed.success ? parsed.data : null;
+      const body = await get(path, kind);
+      const value = body ? read('objet', schema, body) : null;
       itemCache.set(key, { value, expiresAt: now() + DAY_MS });
       return value;
     } catch {
@@ -236,28 +270,24 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   async function character(slug: string): Promise<BlizzardCharacter | null> {
     const body = await get(`/profile/wow/character/${encodeURIComponent(slug)}`, 'profile-forever');
     if (!body) return null;
-    const parsed = profileCharacter.safeParse(body);
-    if (!parsed.success) throw new BlizzardError('Fiche personnage au format inattendu', null);
-    const { character_class, race, guild } = parsed.data;
+    const profile = read('fiche de personnage', profileCharacter, body);
+    if (!profile) throw new BlizzardError('Fiche personnage au format inattendu', null);
+    const { character_class, race, guild } = profile;
     return {
-      ...toCharacter(parsed.data, character_class, race),
+      ...toCharacter(profile, character_class, race),
       guildId: guild?.id ?? null,
       guildName: guild?.name ?? null,
     };
   }
 
-  /** Complète un personnage par sa guilde, lue sur sa fiche. Une panne la laisse inconnue. */
+  /**
+   * Complète un personnage par sa guilde, lue sur sa fiche. Une panne la laisse inconnue, comme une
+   * fiche introuvable : l'API répond parfois 404 à tort, et le joueur perdrait ses raids de guilde.
+   */
   async function withGuild(listed: BlizzardCharacter): Promise<BlizzardCharacter> {
-    try {
-      const profile = await character(listed.slug);
-      return {
-        ...listed,
-        guildId: profile?.guildId ?? null,
-        guildName: profile?.guildName ?? null,
-      };
-    } catch {
-      return listed;
-    }
+    const profile = await character(listed.slug).catch(() => null);
+    if (!profile) return listed;
+    return { ...listed, guildId: profile.guildId, guildName: profile.guildName };
   }
 
   return {
@@ -301,10 +331,13 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         })
         .parse(body);
       const entries = wow_accounts.flatMap((a) => a.characters);
+      const readable = keepValid('personnage du compte', listedCharacter, entries);
+      // Tout est illisible : le format a changé. Une liste vide dirait que le compte n'a personne.
+      if (entries.length > 0 && readable.length === 0) {
+        throw new BlizzardError('Liste de personnages au format inattendu', null);
+      }
       const characters = await Promise.all(
-        keepValid(listedCharacter, entries).map((c) =>
-          withGuild(toCharacter(c, c.playable_class, c.playable_race)),
-        ),
+        readable.map((c) => withGuild(toCharacter(c, c.playable_class, c.playable_race))),
       );
       return { characters, complete: entries.length > 0 && characters.length === entries.length };
     },
@@ -319,7 +352,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         .object({ equipped_items: z.array(z.unknown()).default([]) })
         .parse(body);
       return Promise.all(
-        keepValid(equipped, equipped_items).map(async (i): Promise<BlizzardItem> => {
+        keepValid('équipement', equipped, equipped_items).map(async (i): Promise<BlizzardItem> => {
           const [iconUrl, level] = await Promise.all([
             itemIcon(i.item.id),
             i.level?.value ?? itemLevel(i.item.id),

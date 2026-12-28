@@ -1,4 +1,7 @@
-/** Raids ouverts sur WoW Forever, sous leur nom français officiel. Saisis à la main : le journal des donjons de l'API est vide. */
+/**
+ * Raids ouverts sur WoW Forever, sous leur nom français officiel. Saisis à la main : le journal des
+ * donjons de l'API est vide. Les clés sont enregistrées en base : ne jamais en retirer ni en renommer.
+ */
 export const INSTANCES = {
   'barrow-deeps': { name: 'Profondeurs des Saisons', raidSize: 10 },
   'hyjal-summit': { name: "Sommet d'Hyjal", raidSize: 20 },
@@ -7,6 +10,11 @@ export const INSTANCES = {
 } as const;
 
 export type InstanceId = keyof typeof INSTANCES;
+
+/** Un onglet ouvert avant une mise à jour peut recevoir une instance qu'il ne connaît pas encore. */
+export const instanceName = (id: string): string =>
+  (INSTANCES as Record<string, { name: string } | undefined>)[id]?.name ?? 'Instance inconnue';
+
 export const INSTANCE_IDS = Object.keys(INSTANCES) as [InstanceId, ...InstanceId[]];
 
 /** Un groupe compte cinq joueurs, comme en jeu. */

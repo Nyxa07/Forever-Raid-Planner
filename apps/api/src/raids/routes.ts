@@ -8,11 +8,12 @@ import {
   rosterInputSchema,
   signupInputSchema,
 } from '@frp/shared';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
 import { currentUser } from '../auth/routes.ts';
 import { createEquipmentReader } from '../characters/equipment.ts';
+import { AppError } from '../errors.ts';
 import {
   addManager,
   createRaid,
@@ -34,6 +35,17 @@ export function raidRoutes(app: App, { db, blizzard, now }: Deps) {
   const detail = (req: FastifyRequest, raidId: string) =>
     getRaid(db, raidId, currentUser(req).id, now());
   const response = { 200: raidDetailSchema };
+
+  /** Se retirer peut coûter l'accès au raid : l'action a réussi, mais il n'y a plus de fiche à rendre. */
+  const detailIfVisible = (req: FastifyRequest, reply: FastifyReply, raidId: string) => {
+    try {
+      return detail(req, raidId);
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'guild_only') return reply.code(204).send();
+      throw err;
+    }
+  };
+  const responseIfVisible = { ...response, 204: z.null() };
 
   app.get(
     '/api/raids',
@@ -72,10 +84,14 @@ export function raidRoutes(app: App, { db, blizzard, now }: Deps) {
     },
   );
 
-  app.delete('/api/raids/:id/signup', { schema: { params: raidParams, response } }, async (req) => {
-    withdrawSignup(db, req.params.id, currentUser(req).id, now());
-    return detail(req, req.params.id);
-  });
+  app.delete(
+    '/api/raids/:id/signup',
+    { schema: { params: raidParams, response: responseIfVisible } },
+    async (req, reply) => {
+      withdrawSignup(db, req.params.id, currentUser(req).id, now());
+      return detailIfVisible(req, reply, req.params.id);
+    },
+  );
 
   app.put(
     '/api/raids/:id/roster',
@@ -106,10 +122,10 @@ export function raidRoutes(app: App, { db, blizzard, now }: Deps) {
 
   app.delete(
     '/api/raids/:id/managers/:userId',
-    { schema: { params: managerParams, response } },
-    async (req) => {
+    { schema: { params: managerParams, response: responseIfVisible } },
+    async (req, reply) => {
       removeManager(db, req.params.id, currentUser(req).id, req.params.userId);
-      return detail(req, req.params.id);
+      return detailIfVisible(req, reply, req.params.id);
     },
   );
 

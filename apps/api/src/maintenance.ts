@@ -1,4 +1,4 @@
-import { eq, lt } from 'drizzle-orm';
+import { eq, isNull, lt, or } from 'drizzle-orm';
 import type { BlizzardClient } from './blizzard/client.ts';
 import { RETENTION_DAYS } from './blizzard/retention.ts';
 import type { Db } from './db/index.ts';
@@ -20,7 +20,8 @@ export async function runMaintenance(
   const aging = db
     .select({ id: characters.id, slug: characters.slug })
     .from(characters)
-    .where(lt(characters.refreshedAt, before(REFRESH_AFTER_DAYS)))
+    // Une guilde inconnue a pu ne pas être lue à la connexion : ne pas attendre pour la relire.
+    .where(or(lt(characters.refreshedAt, before(REFRESH_AFTER_DAYS)), isNull(characters.guildId)))
     .all();
   for (const { id, slug } of aging) {
     const fresh = await blizzard.character(slug).catch((err) => {

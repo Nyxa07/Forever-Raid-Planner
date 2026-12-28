@@ -12,15 +12,14 @@ export const raidInputSchema = z.object({
   instance: z.enum(INSTANCE_IDS),
   startsAt: z.iso.datetime(),
   raidSize: z.number().int().min(LIMITS.raidSize.min).max(LIMITS.raidSize.max),
-  description: z.string().trim().max(LIMITS.description).default(''),
+  // Sans valeur par défaut : `partial()` la garderait, et chaque PATCH effacerait le champ.
+  description: z.string().trim().max(LIMITS.description),
   /** Guilde à laquelle le raid est réservé ; null l'ouvre à toute personne ayant le lien. */
   guildId: z.number().int().nullable(),
 });
 export type RaidInput = z.infer<typeof raidInputSchema>;
 
-export const raidPatchSchema = raidInputSchema
-  .extend({ description: z.string().trim().max(LIMITS.description), status: raidStatusSchema })
-  .partial();
+export const raidPatchSchema = raidInputSchema.extend({ status: raidStatusSchema }).partial();
 export type RaidPatch = z.infer<typeof raidPatchSchema>;
 
 export const signupInputSchema = z.object({

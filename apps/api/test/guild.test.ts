@@ -81,7 +81,8 @@ describe('raid de guilde', () => {
 
     expect((await outsider.call('GET', url)).statusCode).toBe(200);
     expect(await titles(outsider)).toHaveLength(1);
-    await outsider.call('DELETE', `${url}/signup`);
+    const withdrawn = await outsider.call('DELETE', `${url}/signup`);
+    expect(withdrawn.statusCode).toBe(204);
     expect((await outsider.call('GET', url)).json().code).toBe('guild_only');
   });
 

@@ -25,6 +25,22 @@ describe('connexion Battle.net', () => {
     expect(res.cookies.some((c) => c.name === 'frp_session')).toBe(false);
   });
 
+  it('revient sur la page demandée quand la connexion est refusée ou échoue', async () => {
+    const blizzard = fakeBlizzard();
+    const { app, login } = await setup(blizzard);
+    const start = await app.inject({ url: '/api/auth/login', query: { returnTo: '/raids/abc' } });
+    const [pending] = start.cookies;
+    const refused = await app.inject({
+      url: '/auth/callback',
+      query: { error: 'access_denied' },
+      cookies: { [pending?.name ?? '']: pending?.value ?? '' },
+    });
+    expect(refused.headers.location).toBe(`${WEB}/raids/abc?connexion=refusee`);
+
+    blizzard.exchangeCode = async () => Promise.reject(new Error('panne'));
+    expect((await login('7', '/raids/abc')).location).toBe(`${WEB}/raids/abc?connexion=echec`);
+  });
+
   it.each(['//pirate.test', '/\\pirate.test', 'https://pirate.test'])(
     'ne redirige jamais vers un autre site (%s)',
     async (returnTo) => {

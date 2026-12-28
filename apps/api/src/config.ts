@@ -1,13 +1,20 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
+const isHttpsOrigin = (value: string) =>
+  URL.canParse(value) && value.startsWith('https:') && new URL(value).origin === value;
+
 const envSchema = z.object({
   CLIENT_ID: z.string().min(1),
   CLIENT_SECRET: z.string().min(1),
   API_PORT: z.coerce.number().int().default(4100),
   WEB_PORT: z.coerce.number().int().default(8100),
   API_HOST: z.string().default('localhost'),
-  PUBLIC_URL: z.url({ protocol: /^https$/ }).optional(),
+  // Caddy lit une barre finale comme un chemin, et ne servirait alors que lui.
+  PUBLIC_URL: z
+    .string()
+    .refine(isHttpsOrigin, 'attendu : https://<domaine>, sans barre finale ni chemin')
+    .optional(),
   BNET_REGION: z.enum(['eu', 'us', 'kr', 'tw']).default('eu'),
   DATABASE_PATH: z.string().default('./data/app.db'),
 });
@@ -30,13 +37,15 @@ export interface Config {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
-    // Noms des variables seulement : leurs valeurs peuvent être secrètes.
-    const names = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
+    // Noms des variables et format attendu seulement : leurs valeurs peuvent être secrètes.
+    const names = parsed.error.issues
+      .map((i) => i.path.join('.') + (i.code === 'custom' ? ` (${i.message})` : ''))
+      .join(', ');
     throw new Error(`Configuration invalide dans .env : ${names}`);
   }
   const e = parsed.data;
   const root = new URL('../../../', import.meta.url);
-  const publicUrl = e.PUBLIC_URL && new URL(e.PUBLIC_URL).origin;
+  const publicUrl = e.PUBLIC_URL;
   return {
     clientId: e.CLIENT_ID,
     clientSecret: e.CLIENT_SECRET,

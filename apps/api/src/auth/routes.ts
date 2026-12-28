@@ -75,8 +75,12 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
     },
   );
 
-  const fail = (reply: FastifyReply, reason: 'refusee' | 'echec') =>
-    reply.redirect(`${config.webUrl}/?connexion=${reason}`);
+  /** Revient sur la page demandée, qui dit pourquoi et repropose de se connecter. */
+  const fail = (reply: FastifyReply, reason: 'refusee' | 'echec', returnTo = '/') => {
+    const target = new URL(returnTo, config.webUrl);
+    target.searchParams.set('connexion', reason);
+    return reply.redirect(target.toString());
+  };
 
   app.get(
     '/auth/callback',
@@ -94,9 +98,9 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
       const pending = readLogin(req.cookies[LOGIN_COOKIE]);
       reply.clearCookie(LOGIN_COOKIE, cookie);
       const { code, state, error } = req.query;
-      if (error) return fail(reply, 'refusee');
+      if (error) return fail(reply, 'refusee', pending?.returnTo);
       if (!pending || !code || !state || !sameState(state, pending.state)) {
-        return fail(reply, 'echec');
+        return fail(reply, 'echec', pending?.returnTo);
       }
 
       let user: UserRow;
@@ -107,7 +111,7 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
         user = upsertUser(db, account.id, account.battletag, now());
       } catch (err) {
         req.log.warn({ err }, 'connexion Battle.net impossible');
-        return fail(reply, 'echec');
+        return fail(reply, 'echec', pending.returnTo);
       }
 
       const target = new URL(pending.returnTo, config.webUrl);

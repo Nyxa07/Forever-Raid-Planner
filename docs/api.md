@@ -17,11 +17,11 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `GET /api/raids/:id`                             | connecté                   | → `RaidDetail`                               |
 | `PATCH /api/raids/:id`                           | gestionnaire               | `RaidPatch` → `RaidDetail`                   |
 | `PUT /api/raids/:id/signup`                      | connecté                   | `SignupInput` → `RaidDetail`                 |
-| `DELETE /api/raids/:id/signup`                   | connecté                   | → `RaidDetail`                               |
+| `DELETE /api/raids/:id/signup`                   | connecté                   | → `RaidDetail`, ou 204 si l'accès est perdu  |
 | `PUT /api/raids/:id/roster`                      | gestionnaire               | `RosterInput` → `RaidDetail`                 |
 | `PUT /api/raids/:id/publication`                 | gestionnaire               | `{ published }` → `RaidDetail`               |
 | `PUT /api/raids/:id/managers/:userId`            | propriétaire               | → `RaidDetail`                               |
-| `DELETE /api/raids/:id/managers/:userId`         | propriétaire, ou soi-même  | → `RaidDetail`                               |
+| `DELETE /api/raids/:id/managers/:userId`         | propriétaire, ou soi-même  | → `RaidDetail`, ou 204 si l'accès est perdu  |
 | `GET /api/raids/:id/signups/:signupId/equipment` | gestionnaire, ou l'inscrit | → `Equipment`                                |
 
 ## Règles
@@ -37,7 +37,8 @@ du mercredi au mardi en heure de Paris ; du plus proche au plus lointain, puis l
 récent au plus ancien.
 
 **Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Un
-personnage de niveau inférieur à 10 n'a pas de fiche, donc pas de guilde connue.
+personnage de niveau inférieur à 10 n'a pas de fiche, donc pas de guilde connue. Une fiche illisible
+ou introuvable laisse la dernière guilde connue.
 
 **Gestionnaires.** Le créateur est propriétaire et gestionnaire. Il peut nommer d'autres
 gestionnaires parmi les inscrits (400 `not_signed_up` sinon). Il ne peut pas être retiré
