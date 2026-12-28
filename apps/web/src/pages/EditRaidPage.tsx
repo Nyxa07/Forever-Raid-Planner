@@ -10,9 +10,10 @@ import { raidApi, raidQuery, useRaidMutation } from '../lib/raids.ts';
 
 export function EditRaidPage() {
   const { id = '' } = useParams();
-  const query = useQuery(raidQuery(id));
+  // Le formulaire garde ses valeurs d'ouverture : attendre celles du moment, pas celles du cache.
+  const query = useQuery({ ...raidQuery(id), refetchOnMount: 'always' });
   const characters = useQuery(charactersQuery);
-  if (!query.data) return <LoadState query={query} />;
+  if (!query.data || !query.isFetchedAfterMount) return <LoadState query={query} />;
   if (!characters.data) return <LoadState query={characters} />;
   return (
     <>

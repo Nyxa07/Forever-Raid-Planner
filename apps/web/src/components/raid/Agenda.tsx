@@ -1,4 +1,4 @@
-import { INSTANCES, parisTime } from '@frp/shared';
+import { instanceName, parisTime } from '@frp/shared';
 import { Link } from 'react-router';
 import {
   type AgendaDay,
@@ -98,7 +98,7 @@ function AgendaCard({ raid }: { raid: AgendaRaid }) {
       >
         {raid.title}
       </Link>
-      <p className="text-xs text-muted">{INSTANCES[raid.instance].name}</p>
+      <p className="text-xs text-muted">{instanceName(raid.instance)}</p>
       <p className="flex flex-wrap gap-1">
         {raid.myAttendance ? (
           <AttendanceBadge attendance={raid.myAttendance} />

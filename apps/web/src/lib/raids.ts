@@ -38,38 +38,54 @@ export const equipmentQuery = (raidId: string, signup: Signup) =>
 export const isGuildOnly = (error: unknown): error is RequestError =>
   error instanceof RequestError && error.code === 'guild_only';
 
-const write = (path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: object) =>
-  api<RaidDetail>(`/raids${path}`, method, body);
+const write = <T = RaidDetail>(
+  path: string,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  body?: object,
+) => api<T>(`/raids${path}`, method, body);
 
-/** Écritures sur un raid ; chacune renvoie la fiche à jour. */
+/** Se retirer d'un raid peut en coûter l'accès : il n'y a alors plus de fiche à rendre. */
+type RaidIfVisible = RaidDetail | undefined;
+
+/** Écritures sur un raid ; chacune renvoie la fiche à jour, si elle reste visible. */
 export const raidApi = {
   create: (input: RaidInput) => write('', 'POST', input),
   update: (id: string, patch: RaidPatch) => write(`/${id}`, 'PATCH', patch),
   signUp: (id: string, input: SignupInput) => write(`/${id}/signup`, 'PUT', input),
-  withdraw: (id: string) => write(`/${id}/signup`, 'DELETE'),
+  withdraw: (id: string) => write<RaidIfVisible>(`/${id}/signup`, 'DELETE'),
   saveRoster: (id: string, roster: RosterInput) => write(`/${id}/roster`, 'PUT', roster),
   publish: (id: string, published: boolean) => write(`/${id}/publication`, 'PUT', { published }),
   addManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'PUT'),
-  removeManager: (id: string, userId: number) => write(`/${id}/managers/${userId}`, 'DELETE'),
+  removeManager: (id: string, userId: number) =>
+    write<RaidIfVisible>(`/${id}/managers/${userId}`, 'DELETE'),
 };
 
-/** Remplace la fiche en cache par celle que renvoie une mutation. */
+/**
+ * Remplace la fiche en cache par celle que renvoie une mutation. Deux réponses peuvent arriver dans le
+ * désordre : la plus ancienne ferait réapparaître des joueurs déjà placés.
+ */
 export async function cacheRaid(queryClient: QueryClient, raid: RaidDetail) {
   const { queryKey } = raidQuery(raid.id);
   // Un rechargement parti avant la mutation rapporterait l'ancien état.
   await queryClient.cancelQueries({ queryKey });
+  const shown = queryClient.getQueryData(queryKey)?.roster;
+  if (shown && raid.roster && raid.roster.version < shown.version) {
+    return queryClient.invalidateQueries({ queryKey });
+  }
   queryClient.setQueryData(queryKey, raid);
 }
 
-export function useRaidMutation<Variables = void>(
-  mutationFn: (variables: Variables) => Promise<RaidDetail>,
+export function useRaidMutation<Raid extends RaidIfVisible, Variables = void>(
+  mutationFn: (variables: Variables) => Promise<Raid>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (raid) => cacheRaid(queryClient, raid),
+    // Sans fiche, l'accès est perdu, par exemple en se retirant d'un raid d'une autre guilde :
+    // recharger le fait dire à la page.
+    onSuccess: (raid) =>
+      raid ? cacheRaid(queryClient, raid) : queryClient.invalidateQueries({ queryKey: ['raid'] }),
     onError: (error) => {
-      // Accès perdu, par exemple en se retirant d'un raid d'une autre guilde : la page doit le dire.
       if (isGuildOnly(error)) return queryClient.invalidateQueries({ queryKey: ['raid'] });
     },
   });

@@ -10,6 +10,14 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
   const remove = useRaidMutation((userId: number) => raidApi.removeManager(raid.id, userId));
   const pending = add.isPending || remove.isPending;
   const error = add.error ?? remove.error;
+
+  function change(action: Pick<typeof add | typeof remove, 'mutate'>, userId: number) {
+    // Oublier l'erreur de l'action précédente, quelle qu'elle soit.
+    add.reset();
+    remove.reset();
+    action.mutate(userId);
+  }
+
   return (
     <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Gestionnaires</h2>
@@ -21,7 +29,7 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
               {isOwner && <span className="text-sm text-muted"> · propriétaire</span>}
             </span>
             {!isOwner && (raid.isOwner || userId === myUserId) && (
-              <Button variant="secondary" disabled={pending} onClick={() => remove.mutate(userId)}>
+              <Button variant="secondary" disabled={pending} onClick={() => change(remove, userId)}>
                 {userId === myUserId ? 'Ne plus gérer ce raid' : `Retirer ${name}`}
               </Button>
             )}
@@ -29,7 +37,7 @@ export function Managers({ raid, myUserId }: { raid: RaidDetail; myUserId?: numb
         ))}
       </ul>
       {raid.isOwner && (
-        <AddManager raid={raid} pending={pending} onAdd={(userId) => add.mutate(userId)} />
+        <AddManager raid={raid} pending={pending} onAdd={(userId) => change(add, userId)} />
       )}
       {error && <Notice tone="error">{error.message}</Notice>}
     </Card>

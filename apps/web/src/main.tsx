@@ -4,8 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Link } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from './components/Layout.tsx';
+import { Button } from './components/ui.tsx';
 import './index.css';
-import { meQuery, RequestError } from './lib/api.ts';
+import { RequestError } from './lib/api.ts';
+import { refusedSession, sessionQuery } from './lib/session.ts';
 import { CharactersPage } from './pages/CharactersPage.tsx';
 import { EditRaidPage } from './pages/EditRaidPage.tsx';
 import { NewRaidPage } from './pages/NewRaidPage.tsx';
@@ -13,10 +15,10 @@ import { RaidPage } from './pages/RaidPage.tsx';
 import { RaidsPage } from './pages/RaidsPage.tsx';
 import { RosterPage } from './pages/RosterPage.tsx';
 
-/** Session expirée en cours de route : revenir à l'écran de connexion. */
+/** Session expirée en cours de route : proposer de se reconnecter, sans quitter la page. */
 function onError(error: Error) {
   if (error instanceof RequestError && error.status === 401) {
-    queryClient.setQueryData(meQuery.queryKey, null);
+    queryClient.setQueryData(sessionQuery.queryKey, refusedSession);
   }
 }
 
@@ -35,6 +37,7 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <Crashed />,
     children: [
       { path: '/', element: <RaidsPage /> },
       { path: '/raids/nouveau', element: <NewRaidPage /> },
@@ -55,6 +58,16 @@ function NotFound() {
         Retour aux raids
       </Link>
     </p>
+  );
+}
+
+/** Erreur d'affichage imprévue. Après une mise à jour, recharger suffit souvent. */
+function Crashed() {
+  return (
+    <div className="mx-auto max-w-md space-y-4 px-4 py-16 text-center">
+      <p>Cette page n'a pas pu s'afficher. Une nouvelle version de l'app est peut-être en ligne.</p>
+      <Button onClick={() => window.location.reload()}>Recharger la page</Button>
+    </div>
   );
 }
 

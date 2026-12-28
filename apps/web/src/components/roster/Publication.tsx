@@ -16,7 +16,7 @@ export function Publication({
   const { mutate } = publish;
 
   // Cliquer ici en quittant le nom d'un groupe lance d'abord son enregistrement : la publication
-  // attend qu'il réussisse, et s'annule sinon.
+  // attend alors qu'il réussisse, et s'annule sinon.
   const [requested, setRequested] = useState<boolean | null>(null);
   useEffect(() => {
     if (requested === null || saveStatus === 'saving') return;
@@ -38,7 +38,7 @@ export function Publication({
         <Button
           variant={published ? 'secondary' : 'primary'}
           disabled={saveStatus === 'failed' || requested !== null || publish.isPending}
-          onClick={() => setRequested(!published)}
+          onClick={() => (saveStatus === 'saving' ? setRequested(!published) : mutate(!published))}
         >
           {published ? 'Dépublier' : 'Publier les groupes'}
         </Button>

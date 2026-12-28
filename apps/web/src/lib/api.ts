@@ -1,4 +1,4 @@
-import type { ApiError, Character, Me } from '@frp/shared';
+import type { ApiError, Character } from '@frp/shared';
 import { queryOptions } from '@tanstack/react-query';
 
 /** Échec renvoyé par l'API, avec un message affichable tel quel. */
@@ -13,11 +13,18 @@ export class RequestError extends Error {
   }
 }
 
+/**
+ * Au-delà, la requête est abandonnée : un réseau figé bloquerait la page. Lire un équipement demande
+ * à l'API d'interroger Blizzard, d'où un délai plus long.
+ */
+const TIMEOUT_MS = { read: 40_000, write: 15_000 };
+
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
+      signal: AbortSignal.timeout(method === 'GET' ? TIMEOUT_MS.read : TIMEOUT_MS.write),
       ...(body !== undefined && {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -33,17 +40,6 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   }
   return data as T;
 }
-
-export const meQuery = queryOptions({
-  queryKey: ['me'],
-  /** null quand personne n'est connecté. */
-  queryFn: () =>
-    api<Me>('/me').catch((err: unknown) => {
-      if (err instanceof RequestError && err.status === 401) return null;
-      throw err;
-    }),
-  staleTime: 5 * 60_000,
-});
 
 export const charactersQuery = queryOptions({
   queryKey: ['characters'],

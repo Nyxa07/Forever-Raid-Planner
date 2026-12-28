@@ -41,9 +41,16 @@ export function SignupForm(props: Props) {
           Aucun personnage WoW Forever sur ton compte. Déconnecte ton personnage en jeu, puis
           actualise.
         </p>
-        <a href={loginUrl(pathname)} className={buttonClass()}>
-          Actualiser depuis Battle.net
-        </a>
+        <div className="flex flex-wrap gap-3">
+          <a href={loginUrl(pathname)} className={buttonClass()}>
+            Actualiser depuis Battle.net
+          </a>
+          {props.onCancel && (
+            <Button variant="secondary" onClick={props.onCancel}>
+              Annuler
+            </Button>
+          )}
+        </div>
       </>
     );
   }

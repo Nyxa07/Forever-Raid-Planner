@@ -3,12 +3,22 @@ import { useState } from 'react';
 import { inputClass } from '../form.tsx';
 
 /** Nom modifiable sur place, enregistré en quittant le champ ou avec Entrée. */
-export function GroupName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+export function GroupName({
+  name,
+  onRename,
+  onEditing,
+}: {
+  name: string;
+  onRename: (name: string) => void;
+  /** Vrai dès qu'une saisie n'est pas encore enregistrée. */
+  onEditing: (editing: boolean) => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
 
   function commit() {
     if (draft !== null) onRename(draft);
     setDraft(null);
+    onEditing(false);
   }
 
   return (
@@ -18,7 +28,10 @@ export function GroupName({ name, onRename }: { name: string; onRename: (name: s
         className={`${inputClass} min-h-8! border-transparent! bg-transparent! px-1! font-semibold hover:border-line!`}
         maxLength={LIMITS.groupName}
         value={draft ?? name}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onEditing(true);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();

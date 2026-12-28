@@ -6,6 +6,7 @@ import {
   INSTANCE_IDS,
   INSTANCES,
   type InstanceId,
+  instanceName,
   LIMITS,
   type RaidInput,
   toParisInput,
@@ -15,8 +16,7 @@ import { Link } from 'react-router';
 import { Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, Card, Notice } from '../ui.tsx';
 
-const defaultTitle = (instance: InstanceId) =>
-  instance === 'other' ? '' : INSTANCES[instance].name;
+const defaultTitle = (instance: InstanceId) => (instance === 'other' ? '' : instanceName(instance));
 
 /** Les valeurs de départ ne sont lues qu'à l'ouverture : un rechargement n'écrase pas la saisie. */
 function useRaidFields(guilds: Guild[], initial?: RaidInput) {
@@ -96,6 +96,8 @@ export function RaidForm({
           <input
             className={inputClass}
             required
+            pattern=".*\S.*"
+            title="Autre chose que des espaces"
             maxLength={LIMITS.title}
             value={fields.title}
             onChange={(e) => set({ title: e.target.value })}
@@ -107,7 +109,9 @@ export function RaidForm({
               type="datetime-local"
               className={inputClass}
               required
-              // Sans borne, le champ accepte une année à six chiffres, que `Date` refuse.
+              // Sans bornes, le champ accepte une année à six chiffres, ou « 27 » pour 2027, que
+              // `Date` refuse. Un raid déjà passé doit rester modifiable.
+              min="2020-01-01T00:00"
               max="2099-12-31T23:59"
               value={fields.startsAt}
               onChange={(e) => set({ startsAt: e.target.value })}

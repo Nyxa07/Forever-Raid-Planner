@@ -1,4 +1,4 @@
-import { formatParis, INSTANCES, type RaidSummary } from '@frp/shared';
+import { formatParis, instanceName, type RaidSummary } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Agenda } from '../components/raid/Agenda.tsx';
@@ -73,7 +73,7 @@ function RaidCard({ raid }: { raid: RaidSummary }) {
         <RaidBadges raid={raid} />
       </div>
       <p className="text-muted">
-        {INSTANCES[raid.instance].name} · {formatParis(raid.startsAt)}
+        {instanceName(raid.instance)} · {formatParis(raid.startsAt)}
       </p>
       <p>
         <PresentCount raid={raid} />

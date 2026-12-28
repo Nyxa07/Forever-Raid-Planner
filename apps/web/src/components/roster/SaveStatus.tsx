@@ -31,8 +31,8 @@ export function SaveStatus({
       )}
       {state.status === 'conflict' && (
         <p className="text-accent">
-          Les groupes ou les inscriptions ont changé entre-temps. Voici la version à jour : ton
-          dernier changement n'a pas été enregistré, refais-le si besoin.
+          Les groupes ou les inscriptions ont changé entre-temps. Voici la version à jour : tes
+          changements pas encore enregistrés ont été abandonnés, refais-les si besoin.
         </p>
       )}
     </div>

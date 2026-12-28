@@ -9,19 +9,21 @@ export function GroupColumn({
   members,
   onPlace,
   onRename,
+  onEditing,
 }: {
   index: number;
   name: string;
   members: Signup[];
   onPlace: (signup: Signup, next: Element | null) => void;
   onRename: (name: string) => void;
+  onEditing: (editing: boolean) => void;
 }) {
   return (
     <RosterColumn
       place={index}
       header={
         <div className="flex items-center gap-2 pr-1">
-          <GroupName name={name} onRename={onRename} />
+          <GroupName name={name} onRename={onRename} onEditing={onEditing} />
           <GroupCount count={members.length} />
         </div>
       }

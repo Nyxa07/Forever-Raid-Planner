@@ -1,24 +1,54 @@
 import type { Me } from '@frp/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router';
-import { api, loginUrl, meQuery } from '../lib/api.ts';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useSearchParams,
+} from 'react-router';
+import { api, loginUrl } from '../lib/api.ts';
+import { sessionQuery } from '../lib/session.ts';
 import { Button, buttonClass, Card, Notice } from './ui.tsx';
 
 export function Layout() {
-  const me = useQuery(meQuery);
+  const session = useQuery(sessionQuery);
+  const me = session.data?.me ?? null;
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4">
-      <Header me={me.data ?? null} />
+      <Header me={me} />
       <main className="flex-1 py-6">
         <LoginNotices />
-        {me.isPending && <p className="text-muted">Chargement…</p>}
-        {me.isError && <Notice tone="error">{me.error.message}</Notice>}
-        {me.data === null && <Welcome />}
-        {me.data && <Outlet />}
+        {session.isPending && <p className="text-muted">Chargement…</p>}
+        {session.isError && !me && <Notice tone="error">{session.error.message}</Notice>}
+        {session.data && !me && <Welcome />}
+        {me && <Outlet />}
       </main>
+      {session.data?.expired && <SessionExpired />}
       <footer className="border-t border-line py-4 text-xs text-muted">
         Données de jeu fournies par Blizzard Entertainment. Projet de fans, non affilié à Blizzard.
       </footer>
+      <ScrollRestoration />
+    </div>
+  );
+}
+
+/** Reste en bas de l'écran, près du bouton dont l'envoi vient d'être refusé. */
+function SessionExpired() {
+  const { pathname } = useLocation();
+  return (
+    <div
+      role="alert"
+      className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-accent bg-raised p-3 text-sm"
+    >
+      <p>
+        Ta session a expiré. Reconnecte-toi dans un nouvel onglet, puis reviens ici : ta saisie est
+        gardée.
+      </p>
+      <a href={loginUrl(pathname)} target="_blank" rel="noopener" className={buttonClass()}>
+        Se reconnecter
+      </a>
     </div>
   );
 }
@@ -53,6 +83,11 @@ function Header({ me }: { me: Me | null }) {
               Se déconnecter
             </Button>
           </div>
+          {logout.isError && (
+            <p role="alert" className="w-full text-right text-sm text-danger">
+              Déconnexion impossible : {logout.error.message}
+            </p>
+          )}
         </>
       )}
     </header>

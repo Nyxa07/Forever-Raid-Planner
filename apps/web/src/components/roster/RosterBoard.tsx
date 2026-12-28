@@ -47,10 +47,13 @@ export function RosterBoard({
   raid,
   roster,
   onChange,
+  onEditing,
 }: {
   raid: RaidDetail;
   roster: Roster;
   onChange: (roster: Roster) => void;
+  /** Un nom de groupe est en cours de saisie. */
+  onEditing: (editing: boolean) => void;
 }) {
   const [dragged, setDragged] = useState<Signup | null>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
@@ -125,6 +128,7 @@ export function RosterBoard({
                 members={membersOf(raid.signups, group.signupIds)}
                 onPlace={onPlace}
                 onRename={(name) => onChange(renameGroup(roster, index, name))}
+                onEditing={onEditing}
               />
             ))}
           </div>

@@ -1,4 +1,4 @@
-import { formatParis, INSTANCES, type RaidDetail } from '@frp/shared';
+import { formatParis, instanceName, type RaidDetail } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { GuildOnly } from '../components/raid/GuildOnly.tsx';
@@ -10,13 +10,13 @@ import { RaidBadges } from '../components/raid/RaidBadges.tsx';
 import { RaidGroups } from '../components/raid/RaidGroups.tsx';
 import { SignupList } from '../components/raid/SignupList.tsx';
 import { LoadState } from '../components/ui.tsx';
-import { meQuery } from '../lib/api.ts';
 import { isGuildOnly, raidQuery } from '../lib/raids.ts';
+import { sessionQuery } from '../lib/session.ts';
 
 export function RaidPage() {
   const { id = '' } = useParams();
   const query = useQuery(raidQuery(id));
-  const myUserId = useQuery(meQuery).data?.id;
+  const myUserId = useQuery(sessionQuery).data?.me?.id;
   const raid = query.data;
   if (isGuildOnly(query.error)) return <GuildOnly raidId={id} message={query.error.message} />;
   if (!raid) return <LoadState query={query} />;
@@ -47,7 +47,7 @@ function RaidHeader({ raid }: { raid: RaidDetail }) {
         <RaidBadges raid={raid} />
       </div>
       <p>
-        {INSTANCES[raid.instance].name} · {formatParis(raid.startsAt)} (heure de Paris)
+        {instanceName(raid.instance)} · {formatParis(raid.startsAt)} (heure de Paris)
       </p>
       <p className="text-sm text-muted">
         <PresentCount raid={raid} /> · Organisé par{' '}
