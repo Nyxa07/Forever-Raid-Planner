@@ -2,6 +2,7 @@ import { ATTENDANCE_LABELS, type Signup, specName } from '@frp/shared';
 import { ClassName } from '../ui.tsx';
 import { AttendanceBadge } from './AttendanceBadge.tsx';
 import { RoleIcon } from './RoleIcon.tsx';
+import { SpecIcon } from './SpecIcon.tsx';
 
 export function characterName(signup: Signup): string {
   return signup.character?.fullName ?? 'Personnage inconnu';
@@ -22,16 +23,17 @@ function details({ playerName, character, spec }: Signup): string {
   return parts.filter(Boolean).join(' · ');
 }
 
-/** Identité d'un inscrit, sa spécialisation, et sa présence si elle est incertaine. */
+/**
+ * Identité d'un inscrit, sa spécialisation, et sa présence si elle est incertaine. L'icône est celle de
+ * sa spécialisation ; `showRole` la remplace par son rôle, là où rien d'autre ne le dit.
+ */
 export function SignupLabel({ signup, showRole }: { signup: Signup; showRole?: boolean }) {
-  const { role, attendance, comment } = signup;
+  const { spec, role, attendance, comment } = signup;
   return (
     <div className="flex min-w-0 items-start gap-2">
-      {showRole && (
-        <span className="mt-1">
-          <RoleIcon role={role} />
-        </span>
-      )}
+      <span className={`shrink-0 ${showRole ? 'mt-1' : 'mt-0.5'}`}>
+        {showRole ? <RoleIcon role={role} /> : <SpecIcon spec={spec} />}
+      </span>
       <div className="min-w-0 wrap-anywhere">
         <p className="flex flex-wrap items-center gap-x-2">
           <CharacterName signup={signup} />
