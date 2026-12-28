@@ -1,5 +1,8 @@
 import type { Character } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { CharacterPanel } from '../components/character/CharacterPanel.tsx';
+import { CharacterRow } from '../components/character/CharacterRow.tsx';
 import { buttonClass, ClassName, Notice, PageTitle } from '../components/ui.tsx';
 import { loginUrl } from '../lib/api.ts';
 import { charactersQuery } from '../lib/characters.ts';
@@ -8,6 +11,7 @@ const FACTIONS = { ALLIANCE: 'Alliance', HORDE: 'Horde', NEUTRAL: 'Neutre' };
 
 export function CharactersPage() {
   const characters = useQuery(charactersQuery);
+  const [opened, setOpened] = useState<Character | null>(null);
   return (
     <>
       <PageTitle
@@ -28,30 +32,35 @@ export function CharactersPage() {
       )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {characters.data?.map((c) => (
-          <CharacterRow key={c.id} character={c} />
+          <li key={c.id}>
+            <CharacterRow isOpen={c.id === opened?.id} onOpen={() => setOpened(c)}>
+              <CharacterSummary character={c} />
+            </CharacterRow>
+          </li>
         ))}
       </ul>
+      {opened && <CharacterPanel character={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }
 
-function CharacterRow({ character: c }: { character: Character }) {
+function CharacterSummary({ character: c }: { character: Character }) {
   return (
-    <li className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
-      <div className="min-w-0">
-        <p className="truncate">
+    <>
+      <span className="min-w-0">
+        <span className="block truncate">
           <ClassName classId={c.classId}>{c.fullName}</ClassName>
-        </p>
-        <p className="text-sm text-muted">
+        </span>
+        <span className="block text-sm text-muted">
           {[c.className, c.raceName, c.guild && `<${c.guild.name}>`].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-      <div className="shrink-0 text-right text-sm">
-        <p>Niveau {c.level}</p>
-        <p className="text-muted">
+        </span>
+      </span>
+      <span className="shrink-0 text-right text-sm">
+        <span className="block">Niveau {c.level}</span>
+        <span className="block text-muted">
           {[FACTIONS[c.faction], c.rulesetName].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-    </li>
+        </span>
+      </span>
+    </>
   );
 }

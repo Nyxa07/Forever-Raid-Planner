@@ -16,7 +16,8 @@ export function Layout() {
   const session = useQuery(sessionQuery);
   const me = session.data?.me ?? null;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4">
+    // Un panneau ancré à droite prend d'abord sur la marge, puis resserre la page.
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 has-[[data-docked][open]]:mr-[max(28rem,(100%-72rem)/2)]">
       <Header me={me} />
       <main className="flex-1 py-6">
         <LoginNotices />

@@ -13,11 +13,11 @@ import { useMediaQuery } from '../../lib/useMediaQuery.ts';
 import { ItemDetails } from './ItemDetails.tsx';
 
 /**
- * Une souris, et assez de place à droite de la fiche, large de 28rem, pour y montrer en entier la plus
+ * Une souris, et assez de place à gauche de la fiche, large de 28rem, pour y montrer en entier la plus
  * longue des pièces d'ensemble. Ailleurs, les détails se déplient sous la pièce.
  */
 const TOOLTIP_FITS =
-  '(hover: hover) and (pointer: fine) and (((min-width: 60rem) and (min-height: 40rem)) or ((min-width: 78rem) and (min-height: 30rem)))';
+  '(hover: hover) and (pointer: fine) and (min-width: 53rem) and (min-height: 30rem)';
 /** Écart entre l'infobulle, la fiche et les bords de l'écran. */
 const GAP = 8;
 
@@ -103,7 +103,7 @@ function ItemRow({
               </span>
             ))}
         </span>
-        <Chevron className={hasTooltip ? '-rotate-90' : isOpen ? 'rotate-180' : ''} />
+        <Chevron className={hasTooltip ? 'rotate-90' : isOpen ? 'rotate-180' : ''} />
       </button>
       {isUnfolded && (
         <div
@@ -130,7 +130,7 @@ function ItemRow({
   );
 }
 
-/** Infobulle à droite de la fiche, à la hauteur de son élément parent. */
+/** Infobulle à gauche de la fiche, à la hauteur de son élément parent. */
 function Tooltip({
   id,
   onEscape,
@@ -141,7 +141,7 @@ function Tooltip({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [{ left, top }, setPosition] = useState({ left: 0, top: 0 });
+  const [{ right, top }, setPosition] = useState({ right: 0, top: 0 });
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     // Sinon la fiche se fermerait aussi.
@@ -154,7 +154,7 @@ function Tooltip({
     if (!row || !dialog) return;
     const align = () =>
       setPosition({
-        left: dialog.getBoundingClientRect().right + GAP,
+        right: document.documentElement.clientWidth - dialog.getBoundingClientRect().left + GAP,
         top: row.getBoundingClientRect().top,
       });
     align();
@@ -170,8 +170,8 @@ function Tooltip({
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed flex flex-col"
-      style={{ top: GAP, right: GAP, bottom: GAP, left }}
+      className="pointer-events-none fixed flex flex-col items-end"
+      style={{ top: GAP, right, bottom: GAP, left: GAP }}
     >
       {/* Se réduit quand l'infobulle, plus bas, sortirait de l'écran. */}
       <div style={{ height: Math.max(0, top - GAP) }} />

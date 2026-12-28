@@ -7,7 +7,7 @@ import {
   type Signup,
 } from '@frp/shared';
 import { useState } from 'react';
-import { CharacterDialog } from '../character/CharacterDialog.tsx';
+import { CharacterPanel } from '../character/CharacterPanel.tsx';
 import { Button, Card } from '../ui.tsx';
 import { RoleLabel } from './RoleIcon.tsx';
 import { SignupLabel } from './SignupLabel.tsx';
@@ -21,18 +21,21 @@ export function SignupList({ raid }: { raid: RaidDetail }) {
       {raid.signups.length === 0 ? (
         <p className="text-sm text-muted">Personne pour l'instant. Partage le lien du raid.</p>
       ) : (
-        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {ROLES.map((role) => (
-            <RoleCard
-              key={role}
-              role={role}
-              signups={raid.signups.filter((signup) => signup.role === role)}
-              onOpen={setOpened}
-            />
-          ))}
+        <div className="@container">
+          <div className="grid items-start gap-3 @xl:grid-cols-2 @min-[58rem]:grid-cols-4">
+            {ROLES.map((role) => (
+              <RoleCard
+                key={role}
+                role={role}
+                signups={raid.signups.filter((signup) => signup.role === role)}
+                openedId={opened?.id}
+                onOpen={setOpened}
+              />
+            ))}
+          </div>
         </div>
       )}
-      {opened && <CharacterDialog character={opened} onClose={() => setOpened(null)} />}
+      {opened && <CharacterPanel character={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }
@@ -40,10 +43,12 @@ export function SignupList({ raid }: { raid: RaidDetail }) {
 function RoleCard({
   role,
   signups,
+  openedId,
   onOpen,
 }: {
   role: Role;
   signups: Signup[];
+  openedId: number | undefined;
   onOpen: (character: Character) => void;
 }) {
   const [present, maybe, absent] = ATTENDANCES.map((attendance) =>
@@ -71,7 +76,8 @@ function RoleCard({
               {character && sheetVisible && (
                 <Button
                   variant="secondary"
-                  className="shrink-0 px-2.5 text-xs"
+                  className="shrink-0 px-2.5 text-xs aria-[current=true]:border-accent"
+                  aria-current={character.id === openedId}
                   onClick={() => onOpen(character)}
                 >
                   Fiche

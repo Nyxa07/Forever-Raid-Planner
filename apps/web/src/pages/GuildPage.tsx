@@ -1,7 +1,8 @@
 import { type GuildDetail, type GuildMember, MIN_SHEET_LEVEL } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CharacterDialog } from '../components/character/CharacterDialog.tsx';
+import { CharacterPanel } from '../components/character/CharacterPanel.tsx';
+import { CharacterRow } from '../components/character/CharacterRow.tsx';
 import { inputClass } from '../components/form.tsx';
 import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
 import {
@@ -48,10 +49,16 @@ export function GuildPage() {
       </PageTitle>
       <div className="space-y-8">
         {query.data.map((guild) => (
-          <GuildSection key={guild.id} guild={guild} search={search} onOpen={setOpened} />
+          <GuildSection
+            key={guild.id}
+            guild={guild}
+            search={search}
+            openedId={opened?.id}
+            onOpen={setOpened}
+          />
         ))}
       </div>
-      {opened && <CharacterDialog character={opened} onClose={() => setOpened(null)} />}
+      {opened && <CharacterPanel character={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }
@@ -76,10 +83,12 @@ function NoGuild() {
 function GuildSection({
   guild,
   search,
+  openedId,
   onOpen,
 }: {
   guild: GuildDetail;
   search: string;
+  openedId: number | undefined;
   onOpen: (member: GuildMember) => void;
 }) {
   const [configuring, setConfiguring] = useState(false);
@@ -114,7 +123,9 @@ function GuildSection({
       <ul className="grid gap-2 lg:grid-cols-2">
         {found.map((member) => (
           <li key={member.id}>
-            <MemberRow member={member} onOpen={() => onOpen(member)} />
+            <CharacterRow isOpen={member.id === openedId} onOpen={() => onOpen(member)}>
+              <MemberSummary member={member} />
+            </CharacterRow>
           </li>
         ))}
       </ul>
@@ -122,15 +133,11 @@ function GuildSection({
   );
 }
 
-function MemberRow({ member, onOpen }: { member: GuildMember; onOpen: () => void }) {
+function MemberSummary({ member }: { member: GuildMember }) {
   const { className, classId, fullName, level, sheet, usesApp } = member;
   const details = [`${className} ${level}`, sheet?.specialization, sheet?.professions.join(', ')];
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex h-full w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-left hover:border-muted"
-    >
+    <>
       <span className="min-w-0 wrap-anywhere">
         <span className="flex flex-wrap items-center gap-x-2">
           <ClassName classId={classId}>{fullName}</ClassName>
@@ -150,6 +157,6 @@ function MemberRow({ member, onOpen }: { member: GuildMember; onOpen: () => void
           </span>
         )}
       </span>
-    </button>
+    </>
   );
 }

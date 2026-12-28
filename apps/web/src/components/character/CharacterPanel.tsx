@@ -8,12 +8,12 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { sheetQuery } from '../../lib/characters.ts';
 import { averageLabel, piecesLabel } from '../../lib/gear.ts';
-import { Dialog } from '../Dialog.tsx';
+import { Panel } from '../Panel.tsx';
 import { ClassName, LoadState } from '../ui.tsx';
 import { EquipmentList } from './EquipmentList.tsx';
 
 /** Fiche d'un personnage : le sien, celui d'un camarade de guilde ou d'un inscrit à son raid. */
-export function CharacterDialog({
+export function CharacterPanel({
   character,
   onClose,
 }: {
@@ -22,12 +22,13 @@ export function CharacterDialog({
 }) {
   const query = useQuery(sheetQuery(character.id));
   return (
-    <Dialog
+    <Panel
+      subject={character.id}
       title={<ClassName classId={character.classId}>{character.fullName}</ClassName>}
       onClose={onClose}
     >
       {query.data ? <Sheet sheet={query.data} /> : <LoadState query={query} />}
-    </Dialog>
+    </Panel>
   );
 }
 
