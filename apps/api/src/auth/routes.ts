@@ -1,10 +1,11 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { characterSchema, type Me, meSchema } from '@frp/shared';
+import { type Me, meSchema } from '@frp/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
-import { importCharacters, listCharacters } from '../characters/store.ts';
+import { importCharacters } from '../characters/store.ts';
 import { AppError } from '../errors.ts';
+import { syncGuilds } from '../guilds/sync.ts';
 import {
   createSession,
   deleteSession,
@@ -117,6 +118,9 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
       const target = new URL(pending.returnTo, config.webUrl);
       try {
         importCharacters(db, user.id, await blizzard.accountCharacters(token), now());
+        // Sans attendre : lire toute une guilde prend une minute ou deux.
+        const onError = (err: unknown) => req.log.warn({ err }, 'guilde non lue');
+        syncGuilds({ db, blizzard, now, onError }).catch(onError);
       } catch (err) {
         // La connexion reste valable : les personnages déjà connus sont conservés.
         req.log.warn({ err }, 'import des personnages impossible');
@@ -144,10 +148,6 @@ export function authRoutes(app: App, { db, blizzard, config, now }: Deps) {
     const user = currentUser(req);
     return { id: user.id, displayName: displayName(user) };
   });
-
-  app.get('/api/characters', { schema: { response: { 200: z.array(characterSchema) } } }, (req) =>
-    Promise.resolve(listCharacters(db, currentUser(req).id)),
-  );
 }
 
 function readLogin(value: string | undefined) {

@@ -1,7 +1,8 @@
 import type { Character } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { buttonClass, ClassName, Notice, PageTitle } from '../components/ui.tsx';
-import { charactersQuery, loginUrl } from '../lib/api.ts';
+import { loginUrl } from '../lib/api.ts';
+import { charactersQuery } from '../lib/characters.ts';
 
 const FACTIONS = { ALLIANCE: 'Alliance', HORDE: 'Horde', NEUTRAL: 'Neutre' };
 

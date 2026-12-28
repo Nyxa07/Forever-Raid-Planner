@@ -8,19 +8,19 @@ import {
 } from '@frp/shared';
 import { and, count, eq, gt, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { displayName } from '../auth/sessions.ts';
-import { equipmentUnavailable } from '../characters/equipment.ts';
+import { sheetViewer } from '../characters/sheet.ts';
 import { findGuildName, toCharacterDto } from '../characters/store.ts';
 import type { DbOrTx } from '../db/index.ts';
 import {
   characters,
   groupMembers,
   groups,
+  guilds,
   raidManagers,
   raids,
   signups,
   users,
 } from '../db/schema.ts';
-import { forbidden, notFound } from '../errors.ts';
 import { findRaid, type RaidAccess, type RaidRow, raidsSeenBy, signupsOpen } from './access.ts';
 
 const LISTED_AFTER_MS = 30 * 86_400_000;
@@ -92,7 +92,7 @@ export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): 
     guildName: raid.guildId === null ? null : findGuildName(db, raid.guildId),
     isOwner,
     managers: listManagers(db, raid),
-    signups: listSignups(db, raidId),
+    signups: listSignups(db, access, userId),
     rosterPublished: raid.rosterPublished,
     roster:
       isManager || raid.rosterPublished
@@ -120,20 +120,27 @@ function listManagers(db: DbOrTx, raid: RaidRow): RaidDetail['managers'] {
     }));
 }
 
-function listSignups(db: DbOrTx, raidId: string): RaidDetail['signups'] {
+function listSignups(
+  db: DbOrTx,
+  { raid, isManager }: RaidAccess,
+  userId: number,
+): RaidDetail['signups'] {
+  const canView = sheetViewer(db, userId);
   return db
-    .select({ signup: signups, user: users, character: characters })
+    .select({ signup: signups, user: users, character: characters, guild: guilds })
     .from(signups)
     .innerJoin(users, eq(users.id, signups.userId))
     .leftJoin(characters, eq(characters.id, signups.characterId))
-    .where(eq(signups.raidId, raidId))
+    .leftJoin(guilds, eq(guilds.id, characters.guildId))
+    .where(eq(signups.raidId, raid.id))
     .orderBy(signups.id)
     .all()
-    .map(({ signup, user, character }) => ({
+    .map(({ signup, user, character, guild }) => ({
       id: signup.id,
       userId: signup.userId,
       playerName: displayName(user),
-      character: character && toCharacterDto(character),
+      character: character && toCharacterDto(character, guild),
+      sheetVisible: character !== null && (isManager || canView(character)),
       role: signup.role,
       attendance: signup.attendance,
       comment: signup.comment,
@@ -161,24 +168,4 @@ function getRoster(db: DbOrTx, raidId: string): Roster {
       .map(({ id, name }) => ({ name, signupIds: placedIn(id) })),
     bench: placedIn(null),
   };
-}
-
-/** Personnage dont l'utilisateur peut voir l'équipement : le sien, ou tous s'il gère le raid. */
-export function getInspectableSlug(
-  db: DbOrTx,
-  raidId: string,
-  signupId: number,
-  userId: number,
-): string {
-  const { isManager } = findRaid(db, raidId, userId);
-  const signup = db
-    .select({ userId: signups.userId, slug: characters.slug })
-    .from(signups)
-    .leftJoin(characters, eq(characters.id, signups.characterId))
-    .where(and(eq(signups.id, signupId), eq(signups.raidId, raidId)))
-    .get();
-  if (!signup) throw notFound('Inscription');
-  if (!isManager && signup.userId !== userId) throw forbidden();
-  if (!signup.slug) throw equipmentUnavailable();
-  return signup.slug;
 }

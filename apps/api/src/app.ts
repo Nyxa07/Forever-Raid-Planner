@@ -16,9 +16,11 @@ import {
 } from 'fastify-type-provider-zod';
 import { authRoutes } from './auth/routes.ts';
 import type { BlizzardClient } from './blizzard/client.ts';
+import { characterRoutes } from './characters/routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { AppError } from './errors.ts';
+import { guildRoutes } from './guilds/routes.ts';
 import { raidRoutes } from './raids/routes.ts';
 
 /** Tout ce dont les routes dépendent, remplaçable dans les tests. */
@@ -83,6 +85,8 @@ export async function buildApp(
   });
 
   authRoutes(app, deps);
+  characterRoutes(app, deps);
+  guildRoutes(app, deps);
   raidRoutes(app, deps);
   return app;
 }

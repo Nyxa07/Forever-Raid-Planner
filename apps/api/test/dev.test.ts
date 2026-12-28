@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withFictionalPlayers } from '../dev/blizzard.ts';
 import { loadDevConfig } from '../dev/config.ts';
-import { PLAYERS } from '../dev/players.ts';
+import { GUILD_GUESTS, PLAYERS, RECRUIT } from '../dev/players.ts';
 import { devRoutes } from '../dev/routes.ts';
 import { seed } from '../dev/seed.ts';
 import { raids, users } from '../src/db/schema.ts';
@@ -12,7 +12,9 @@ import { character, fakeBlizzard, type Player, setup, WEB } from './helpers.ts';
 
 /** L'app de développement ; le compte 7 y est un vrai compte Battle.net. */
 async function setupDev() {
-  const real = fakeBlizzard({ 7: [character(1, { guildId: 5, guildName: 'Vraie guilde' })] });
+  const real = fakeBlizzard({
+    7: [character(1, { guild: { id: 5, name: 'Vraie guilde', slug: 'vraie-guilde' } })],
+  });
   const blizzard = withFictionalPlayers(real, 'http://localhost:4100/dev/login');
   const ctx = await setup(blizzard);
   seed(ctx.db, ctx.clock.now);
@@ -84,15 +86,16 @@ describe('jeu de données fictif', () => {
 
     const later = new Date(clock.now.getTime() + 40 * 86_400_000);
     seed(db, later);
-    await runMaintenance(db, blizzard, later, (err) => {
-      throw err;
-    });
+    const errors: unknown[] = [];
+    await runMaintenance({ db, blizzard, now: () => later, onError: (err) => errors.push(err) });
+    // Le joueur dont la fiche simule une panne, et son personnage seul.
+    expect(errors).toHaveLength(1);
     expect(db.select().from(raids).where(eq(raids.title, 'Renommé')).all()).toHaveLength(before);
     const known = db.select().from(users).all();
     expect(known).toHaveLength(PLAYERS.length);
     expect(known.every((u) => u.battletag !== null)).toBe(true);
     expect(await db.query.characters.findMany()).toHaveLength(
-      PLAYERS.flatMap((p) => p.characters).length,
+      [...PLAYERS.flatMap((p) => p.characters), ...GUILD_GUESTS, RECRUIT].length,
     );
   });
 });

@@ -37,6 +37,7 @@ function signup(id: number, role: Role = 'dps', attendance: Attendance = 'presen
     role,
     attendance,
     comment: '',
+    sheetVisible: false,
     updatedAt: '2026-12-27T12:00:00.000Z',
   };
 }

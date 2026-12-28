@@ -6,23 +6,24 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 
 ## Routes
 
-| Route                                            | Accès                      | Corps → réponse                              |
-| ------------------------------------------------ | -------------------------- | -------------------------------------------- |
-| `GET /api/auth/login?returnTo=`                  | libre                      | redirection vers Battle.net, puis `returnTo` |
-| `POST /api/auth/logout`                          | libre                      | → 204                                        |
-| `GET /api/me`                                    | connecté                   | → `Me`                                       |
-| `GET /api/characters`                            | connecté                   | → `Character[]`, les siens                   |
-| `GET /api/raids`                                 | connecté                   | → `RaidSummary[]`                            |
-| `POST /api/raids`                                | connecté                   | `RaidInput` → 201 `RaidDetail`               |
-| `GET /api/raids/:id`                             | connecté                   | → `RaidDetail`                               |
-| `PATCH /api/raids/:id`                           | gestionnaire               | `RaidPatch` → `RaidDetail`                   |
-| `PUT /api/raids/:id/signup`                      | connecté                   | `SignupInput` → `RaidDetail`                 |
-| `DELETE /api/raids/:id/signup`                   | connecté                   | → `RaidDetail`, ou 204 si l'accès est perdu  |
-| `PUT /api/raids/:id/roster`                      | gestionnaire               | `RosterInput` → `RaidDetail`                 |
-| `PUT /api/raids/:id/publication`                 | gestionnaire               | `{ published }` → `RaidDetail`               |
-| `PUT /api/raids/:id/managers/:userId`            | propriétaire               | → `RaidDetail`                               |
-| `DELETE /api/raids/:id/managers/:userId`         | propriétaire, ou soi-même  | → `RaidDetail`, ou 204 si l'accès est perdu  |
-| `GET /api/raids/:id/signups/:signupId/equipment` | gestionnaire, ou l'inscrit | → `Equipment`                                |
+| Route                                    | Accès                     | Corps → réponse                              |
+| ---------------------------------------- | ------------------------- | -------------------------------------------- |
+| `GET /api/auth/login?returnTo=`          | libre                     | redirection vers Battle.net, puis `returnTo` |
+| `POST /api/auth/logout`                  | libre                     | → 204                                        |
+| `GET /api/me`                            | connecté                  | → `Me`                                       |
+| `GET /api/characters`                    | connecté                  | → `Character[]`, les siens                   |
+| `GET /api/characters/:id/sheet`          | voir « Fiches »           | → `CharacterSheet`                           |
+| `GET /api/guilds`                        | connecté                  | → `GuildDetail[]`, les siennes               |
+| `GET /api/raids`                         | connecté                  | → `RaidSummary[]`                            |
+| `POST /api/raids`                        | connecté                  | `RaidInput` → 201 `RaidDetail`               |
+| `GET /api/raids/:id`                     | connecté                  | → `RaidDetail`                               |
+| `PATCH /api/raids/:id`                   | gestionnaire              | `RaidPatch` → `RaidDetail`                   |
+| `PUT /api/raids/:id/signup`              | connecté                  | `SignupInput` → `RaidDetail`                 |
+| `DELETE /api/raids/:id/signup`           | connecté                  | → `RaidDetail`, ou 204 si l'accès est perdu  |
+| `PUT /api/raids/:id/roster`              | gestionnaire              | `RosterInput` → `RaidDetail`                 |
+| `PUT /api/raids/:id/publication`         | gestionnaire              | `{ published }` → `RaidDetail`               |
+| `PUT /api/raids/:id/managers/:userId`    | propriétaire              | → `RaidDetail`                               |
+| `DELETE /api/raids/:id/managers/:userId` | propriétaire, ou soi-même | → `RaidDetail`, ou 204 si l'accès est perdu  |
 
 ## Règles
 
@@ -36,9 +37,14 @@ jours, et les raids réservés aux guildes de l'utilisateur, à venir ou de la s
 du mercredi au mardi en heure de Paris ; du plus proche au plus lointain, puis les passés du plus
 récent au plus ancien.
 
-**Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Un
-personnage de niveau inférieur à 10 n'a pas de fiche, donc pas de guilde connue. Une fiche illisible
-ou introuvable laisse la dernière guilde connue.
+**Guildes.** Lues sur la fiche de chaque personnage à la connexion, puis une fois par jour. Dès qu'un
+utilisateur est dans une guilde, tous ses membres sont suivis, qu'ils utilisent l'app (`usesApp`) ou
+non : la liste est lue à la première connexion, en arrière-plan, puis une fois par jour. Un personnage
+absent de cette liste n'est plus de la guilde. Quand la liste et la fiche d'un personnage se
+contredisent, la plus récente l'emporte : une fiche date de la dernière partie du joueur. Une panne
+laisse la dernière guilde connue. `syncing` signale une lecture en cours ; interrompue, elle reprend au
+démarrage ou à la prochaine connexion d'un membre. `GET /api/guilds` lit la base, sans jamais
+interroger Blizzard.
 
 **Gestionnaires.** Le créateur est propriétaire et gestionnaire. Il peut nommer d'autres
 gestionnaires parmi les inscrits (400 `not_signed_up` sinon). Il ne peut pas être retiré
@@ -66,6 +72,16 @@ placé se retire ou passe absent, ce qui libère sa place. Une version périmée
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
 
+**Fiches.** Équipement, spécialisations et métiers. La fiche d'un personnage se montre à son joueur,
+aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres, 404
+`not_found`. Dans un raid, `sheetVisible` le dit pour chaque inscrit. Un personnage n'a pas de fiche
+avant le niveau 10 et une première déconnexion du jeu : 404 `sheet_unavailable`. Une fiche de plus de
+15 minutes est vérifiée à l'ouverture, et n'est relue que si le joueur a rejoué. Blizzard en panne : la
+dernière fiche connue, que date `checkedAt`, ou 502 `blizzard_unavailable`. Une partie manquante garde
+sa dernière valeur et sera redemandée. Un objet déjà vu n'est plus demandé, sauf tous les 7 jours s'il
+lui manque son niveau ou son icône.
+
 **Équipement.** Moyenne des niveaux connus, hors chemise, tabard et munitions (`SHIRT`, `TABARD`,
-`AMMO`) ; `countedItems` compte les pièces hors ces trois emplacements. Gardé 15 minutes en mémoire.
-Introuvable : 404 `equipment_unavailable`. Blizzard en panne : 502 `blizzard_unavailable`.
+`AMMO`) ; `countedItems` compte les pièces hors ces trois emplacements, `epicItems` les épiques et
+légendaires parmi elles. Blizzard ne publie pas le niveau d'environ deux pièces épiques sur cinq : la
+moyenne ne suffit pas à comparer deux joueurs.

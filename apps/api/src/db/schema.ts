@@ -1,6 +1,15 @@
-import type { Attendance, Faction, InstanceId, RaidStatus, Role } from '@frp/shared';
+import type {
+  Attendance,
+  Faction,
+  InstanceId,
+  Profession,
+  RaidStatus,
+  Role,
+  Specialization,
+} from '@frp/shared';
 import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import type { WornItem } from '../blizzard/client.ts';
 
 const timestamp = (name: string) => integer(name, { mode: 'timestamp_ms' });
 
@@ -22,14 +31,22 @@ export const sessions = sqliteTable('sessions', {
   expiresAt: timestamp('expires_at').notNull(),
 });
 
+export const guilds = sqliteTable('guilds', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  /** Adresse de la guilde chez Blizzard ; null tant qu'aucune fiche de membre ne l'a donnée. */
+  slug: text('slug'),
+  /** Dernière lecture complète de ses membres et de leurs fiches. */
+  syncedAt: timestamp('synced_at'),
+});
+
 /** Données Blizzard : rafraîchies ou supprimées avant 30 jours (conditions d'utilisation de l'API). */
 export const characters = sqliteTable(
   'characters',
   {
     id: integer('id').primaryKey(),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /** null pour un membre de guilde dont le joueur n'utilise pas l'app. */
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     surname: text('surname').notNull(),
     slug: text('slug').notNull(),
@@ -39,12 +56,41 @@ export const characters = sqliteTable(
     raceName: text('race_name').notNull(),
     faction: text('faction').$type<Faction>().notNull(),
     rulesetName: text('ruleset_name'),
-    guildId: integer('guild_id'),
-    guildName: text('guild_name'),
+    guildId: integer('guild_id').references(() => guilds.id),
+    /** Date de l'information sur la guilde : une plus ancienne ne la remplace pas. */
+    guildAsOf: timestamp('guild_as_of'),
     refreshedAt: timestamp('refreshed_at').notNull(),
   },
-  (t) => [index('characters_user_idx').on(t.userId)],
+  (t) => [index('characters_user_idx').on(t.userId), index('characters_guild_idx').on(t.guildId)],
 );
+
+/**
+ * Équipement, spécialisations et métiers d'un personnage. Changer la forme d'une de ces colonnes
+ * demande une migration qui vide la table : tout sera relu.
+ */
+export const sheets = sqliteTable('sheets', {
+  characterId: integer('character_id')
+    .primaryKey()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  equipment: text('equipment', { mode: 'json' }).$type<WornItem[]>().notNull(),
+  specializations: text('specializations', { mode: 'json' }).$type<Specialization[]>().notNull(),
+  professions: text('professions', { mode: 'json' }).$type<Profession[]>().notNull(),
+  /** Faux si Blizzard n'a pas donné une des parties : la fiche est à relire. */
+  complete: integer('complete', { mode: 'boolean' }).notNull(),
+  /** Dernière partie du joueur : tant qu'elle ne change pas, la fiche est à jour. */
+  lastPlayedAt: timestamp('last_played_at'),
+  /** Dernière fois que Blizzard a confirmé la fiche, relue ou inchangée. */
+  checkedAt: timestamp('checked_at').notNull(),
+});
+
+/** Ce que l'équipement d'un personnage ne dit pas de ses objets. Commun à tous les personnages. */
+export const items = sqliteTable('items', {
+  id: integer('id').primaryKey(),
+  /** null quand Blizzard ne le publie pas, ce qui est courant pour les objets propres à Forever. */
+  level: integer('level'),
+  iconUrl: text('icon_url'),
+  readAt: timestamp('read_at').notNull(),
+});
 
 export const raids = sqliteTable('raids', {
   /** Aléatoire : connaître le lien donne accès au raid. */
@@ -57,7 +103,7 @@ export const raids = sqliteTable('raids', {
   startsAt: timestamp('starts_at').notNull(),
   raidSize: integer('raid_size').notNull(),
   description: text('description').notNull().default(''),
-  /** Guilde à laquelle le raid est réservé. Son nom se lit sur les personnages qui en font partie. */
+  /** Guilde à laquelle le raid est réservé. Elle peut ne plus être dans `guilds`. */
   guildId: integer('guild_id'),
   status: text('status').$type<RaidStatus>().notNull().default('open'),
   rosterPublished: integer('roster_published', { mode: 'boolean' }).notNull().default(false),

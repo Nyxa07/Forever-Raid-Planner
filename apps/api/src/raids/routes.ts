@@ -1,5 +1,4 @@
 import {
-  equipmentSchema,
   publicationInputSchema,
   raidDetailSchema,
   raidInputSchema,
@@ -12,7 +11,6 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
 import { currentUser } from '../auth/routes.ts';
-import { createEquipmentReader } from '../characters/equipment.ts';
 import { AppError } from '../errors.ts';
 import {
   addManager,
@@ -24,14 +22,12 @@ import {
   updateRaid,
   withdrawSignup,
 } from './commands.ts';
-import { getInspectableSlug, getRaid, listRaids } from './queries.ts';
+import { getRaid, listRaids } from './queries.ts';
 
 const raidParams = z.object({ id: z.string() });
 const managerParams = raidParams.extend({ userId: z.coerce.number().int() });
-const signupParams = raidParams.extend({ signupId: z.coerce.number().int() });
 
-export function raidRoutes(app: App, { db, blizzard, now }: Deps) {
-  const readEquipment = createEquipmentReader(blizzard, now);
+export function raidRoutes(app: App, { db, now }: Deps) {
   const detail = (req: FastifyRequest, raidId: string) =>
     getRaid(db, raidId, currentUser(req).id, now());
   const response = { 200: raidDetailSchema };
@@ -126,15 +122,6 @@ export function raidRoutes(app: App, { db, blizzard, now }: Deps) {
     async (req, reply) => {
       removeManager(db, req.params.id, currentUser(req).id, req.params.userId);
       return detailIfVisible(req, reply, req.params.id);
-    },
-  );
-
-  app.get(
-    '/api/raids/:id/signups/:signupId/equipment',
-    { schema: { params: signupParams, response: { 200: equipmentSchema } } },
-    async (req) => {
-      const { id, signupId } = req.params;
-      return readEquipment(getInspectableSlug(db, id, signupId, currentUser(req).id));
     },
   );
 }

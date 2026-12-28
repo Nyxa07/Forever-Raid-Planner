@@ -1,12 +1,18 @@
 import type { Character } from '@frp/shared';
-import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
-import type { CharacterList } from '../blizzard/client.ts';
+import { and, asc, desc, eq, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import type {
+  BlizzardCharacter,
+  BlizzardGuild,
+  CharacterList,
+  GuildMemberList,
+} from '../blizzard/client.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
-import { characters } from '../db/schema.ts';
+import { characters, guilds } from '../db/schema.ts';
 
 export type CharacterRow = typeof characters.$inferSelect;
+export type GuildRow = typeof guilds.$inferSelect;
 
-export function toCharacterDto(row: CharacterRow): Character {
+export function toCharacterDto(row: CharacterRow, guild: GuildRow | null): Character {
   return {
     id: row.id,
     fullName: [row.name, row.surname].filter(Boolean).join(' '),
@@ -16,24 +22,83 @@ export function toCharacterDto(row: CharacterRow): Character {
     raceName: row.raceName,
     faction: row.faction,
     rulesetName: row.rulesetName,
-    guild:
-      row.guildId !== null && row.guildName !== null
-        ? { id: row.guildId, name: row.guildName }
-        : null,
+    guild: guild && { id: guild.id, name: guild.name },
   };
+}
+
+function saveGuild(db: DbOrTx, { id, name, slug }: BlizzardGuild) {
+  db.insert(guilds)
+    .values({ id, name, slug })
+    .onConflictDoUpdate({
+      target: guilds.id,
+      set: { name, slug: sql`coalesce(excluded.slug, ${guilds.slug})` },
+    })
+    .run();
+}
+
+/**
+ * Seul endroit qui change la guilde d'un personnage. Sa fiche et la liste des membres se contredisent
+ * après une arrivée ou une exclusion : la plus récente des deux informations l'emporte.
+ */
+function setGuild(db: DbOrTx, characterId: number, guildId: number | null, asOf: Date) {
+  db.update(characters)
+    .set({ guildId, guildAsOf: asOf })
+    .where(and(eq(characters.id, characterId), knownBefore(asOf)))
+    .run();
+}
+const knownBefore = (asOf: Date) =>
+  or(isNull(characters.guildAsOf), lte(characters.guildAsOf, asOf));
+
+/** Crée ou met à jour un personnage d'après sa fiche. Sans `userId`, son joueur ne change pas. */
+export function saveCharacter(
+  db: DbOrTx,
+  character: BlizzardCharacter,
+  now: Date,
+  userId?: number,
+) {
+  const { id, guild, lastPlayedAt, ...identity } = character;
+  const values = { ...identity, userId, refreshedAt: now };
+  db.insert(characters)
+    .values({ id, ...values })
+    .onConflictDoUpdate({ target: characters.id, set: values })
+    .run();
+  // Une guilde absente (`undefined`) n'a pas pu être lue : celle déjà connue reste.
+  if (guild === undefined) return;
+  if (guild) saveGuild(db, guild);
+  setGuild(db, id, guild === null ? null : guild.id, lastPlayedAt ?? new Date(0));
+}
+
+/** Enregistre les membres d'une guilde, et en retire ceux qui n'y figurent plus. */
+export function importMembers(db: Db, guildId: number, list: GuildMemberList, now: Date) {
+  db.transaction((tx) => {
+    for (const { id, ...identity } of list.members) {
+      const values = { ...identity, refreshedAt: now };
+      tx.insert(characters)
+        .values({ id, ...values, raceName: 'Race inconnue' })
+        .onConflictDoUpdate({ target: characters.id, set: values })
+        .run();
+      setGuild(tx, id, guildId, list.asOf);
+    }
+    if (!list.complete) return;
+    const gone = and(
+      eq(characters.guildId, guildId),
+      knownBefore(list.asOf),
+      notInArray(
+        characters.id,
+        list.members.map((m) => m.id),
+      ),
+    );
+    tx.delete(characters)
+      .where(and(gone, isNull(characters.userId)))
+      .run();
+    tx.update(characters).set({ guildId: null, guildAsOf: list.asOf }).where(gone).run();
+  });
 }
 
 /** Enregistre les personnages du compte et retire ceux qui n'y figurent plus. */
 export function importCharacters(db: Db, userId: number, list: CharacterList, now: Date) {
   db.transaction((tx) => {
-    for (const { id, ...data } of list.characters) {
-      // Une guilde absente (`undefined`) n'est pas écrite : celle déjà connue reste.
-      const values = { ...data, userId, refreshedAt: now };
-      tx.insert(characters)
-        .values({ id, ...values })
-        .onConflictDoUpdate({ target: characters.id, set: values })
-        .run();
-    }
+    for (const character of list.characters) saveCharacter(tx, character, now, userId);
     // L'API renvoie parfois 404 à tort : sans liste complète, la purge des 30 jours fera le tri.
     if (!list.complete) return;
     tx.delete(characters)
@@ -52,29 +117,26 @@ export function importCharacters(db: Db, userId: number, list: CharacterList, no
 
 export function listCharacters(db: Db, userId: number): Character[] {
   return db
-    .select()
+    .select({ character: characters, guild: guilds })
     .from(characters)
+    .leftJoin(guilds, eq(guilds.id, characters.guildId))
     .where(eq(characters.userId, userId))
     .orderBy(desc(characters.level), asc(characters.name))
     .all()
-    .map(toCharacterDto);
+    .map(({ character, guild }) => toCharacterDto(character, guild));
 }
 
-export function isInGuild(db: DbOrTx, userId: number, guildId: number): boolean {
-  return !!db
-    .select({ id: characters.id })
+/** Guildes dont l'utilisateur a au moins un personnage membre. */
+export function guildIdsOf(db: DbOrTx, userId: number): Set<number> {
+  const rows = db
+    .selectDistinct({ id: characters.guildId })
     .from(characters)
-    .where(and(eq(characters.userId, userId), eq(characters.guildId, guildId)))
-    .get();
+    .where(and(eq(characters.userId, userId), isNotNull(characters.guildId)))
+    .all();
+  return new Set(rows.flatMap(({ id }) => id ?? []));
 }
 
-/** Nom de la guilde d'après le personnage le plus récemment lu ; null si plus aucun n'en fait partie. */
+/** Nom d'une guilde ; null si plus aucun personnage connu n'en fait partie. */
 export function findGuildName(db: DbOrTx, guildId: number): string | null {
-  const row = db
-    .select({ name: characters.guildName })
-    .from(characters)
-    .where(eq(characters.guildId, guildId))
-    .orderBy(desc(characters.refreshedAt))
-    .get();
-  return row?.name ?? null;
+  return db.select().from(guilds).where(eq(guilds.id, guildId)).get()?.name ?? null;
 }

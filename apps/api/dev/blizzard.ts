@@ -1,14 +1,18 @@
+import { MIN_SHEET_LEVEL } from '@frp/shared';
 import type { BlizzardClient } from '../src/blizzard/client.ts';
-import { equipmentOf, FICTIONAL, PLAYERS, RECRUIT } from './players.ts';
+import { FICTIONAL, GUILD_GUESTS, itemOf, PLAYERS, RECRUIT, sheetOf } from './players.ts';
 
 const isFictional = (value: string) => value.startsWith(FICTIONAL);
 
 const players = new Map(PLAYERS.map((player) => [player.bnetId, player]));
-const sheets = new Map(
-  [...PLAYERS, { characters: [RECRUIT], equipment: 'shown' }].flatMap(({ characters, equipment }) =>
-    characters.map((character) => [character.slug, { character, equipment }]),
+const known = new Map(
+  [...PLAYERS, { characters: [RECRUIT, ...GUILD_GUESTS], sheet: 'shown' }].flatMap(
+    ({ characters, sheet }) =>
+      characters.map((character) => [character.slug, { character, sheet }]),
   ),
 );
+/** Tous ont joué pour la dernière fois au lancement du serveur. */
+const LAST_PLAYED_AT = new Date();
 
 function playerFor(token: string) {
   const player = players.get(token);
@@ -40,14 +44,28 @@ export function withFictionalPlayers(real: BlizzardClient, loginPage: string): B
 
     async character(slug) {
       if (!isFictional(slug)) return real.character(slug);
-      return sheets.get(slug)?.character ?? null;
+      const character = known.get(slug)?.character;
+      return character && character.level >= MIN_SHEET_LEVEL
+        ? { ...character, lastPlayedAt: LAST_PLAYED_AT }
+        : null;
     },
 
-    async equipment(slug) {
-      if (!isFictional(slug)) return real.equipment(slug);
-      const sheet = sheets.get(slug);
-      if (sheet?.equipment === 'down') throw new Error('panne simulée');
-      return sheet?.equipment === 'shown' ? equipmentOf(sheet.character) : null;
+    async sheet(slug) {
+      if (!isFictional(slug)) return real.sheet(slug);
+      const { character, sheet } = known.get(slug) ?? {};
+      if (sheet === 'down') throw new Error('panne simulée');
+      return character && sheet === 'shown' ? sheetOf(character) : null;
     },
+
+    async guildMembers(slug) {
+      if (!isFictional(slug)) return real.guildMembers(slug);
+      const members = [...known.values()]
+        .map(({ character }) => character)
+        .filter(({ guild }) => guild?.slug === slug)
+        .map(({ guild: _, raceName: __, rulesetName: ___, ...member }) => member);
+      return { members, complete: members.length > 0, asOf: LAST_PLAYED_AT };
+    },
+
+    item: async (id) => (id < 0 ? itemOf(id) : real.item(id)),
   };
 }

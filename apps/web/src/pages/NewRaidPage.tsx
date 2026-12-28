@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { RaidForm } from '../components/raid/RaidForm.tsx';
 import { LoadState, PageTitle } from '../components/ui.tsx';
-import { charactersQuery } from '../lib/api.ts';
+import { charactersQuery } from '../lib/characters.ts';
 import { guildsOf } from '../lib/guilds.ts';
 import { raidApi, useRaidMutation } from '../lib/raids.ts';
 

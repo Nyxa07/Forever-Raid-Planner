@@ -1,5 +1,4 @@
-import type { ApiError, Character } from '@frp/shared';
-import { queryOptions } from '@tanstack/react-query';
+import type { ApiError } from '@frp/shared';
 
 /** Échec renvoyé par l'API, avec un message affichable tel quel. */
 export class RequestError extends Error {
@@ -14,7 +13,7 @@ export class RequestError extends Error {
 }
 
 /**
- * Au-delà, la requête est abandonnée : un réseau figé bloquerait la page. Lire un équipement demande
+ * Au-delà, la requête est abandonnée : un réseau figé bloquerait la page. Lire une fiche demande
  * à l'API d'interroger Blizzard, d'où un délai plus long.
  */
 const TIMEOUT_MS = { read: 40_000, write: 15_000 };
@@ -40,11 +39,6 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   }
   return data as T;
 }
-
-export const charactersQuery = queryOptions({
-  queryKey: ['characters'],
-  queryFn: () => api<Character[]>('/characters'),
-});
 
 /** Adresse de connexion ; c'est aussi elle qui réimporte les personnages. */
 export function loginUrl(returnTo: string): string {

@@ -1,14 +1,19 @@
-import { ATTENDANCES, type RaidDetail, ROLES, type Role, type Signup } from '@frp/shared';
+import {
+  ATTENDANCES,
+  type Character,
+  type RaidDetail,
+  ROLES,
+  type Role,
+  type Signup,
+} from '@frp/shared';
 import { useState } from 'react';
+import { CharacterDialog } from '../character/CharacterDialog.tsx';
 import { Button, Card } from '../ui.tsx';
-import { EquipmentDialog } from './EquipmentDialog.tsx';
 import { RoleLabel } from './RoleIcon.tsx';
 import { SignupLabel } from './SignupLabel.tsx';
 
-export function SignupList({ raid, mine }: { raid: RaidDetail; mine: Signup | null }) {
-  const [inspected, setInspected] = useState<Signup | null>(null);
-  const canInspect = (signup: Signup) =>
-    signup.character !== null && (raid.isManager || signup.id === mine?.id);
+export function SignupList({ raid }: { raid: RaidDetail }) {
+  const [opened, setOpened] = useState<Character | null>(null);
 
   return (
     <section>
@@ -22,15 +27,12 @@ export function SignupList({ raid, mine }: { raid: RaidDetail; mine: Signup | nu
               key={role}
               role={role}
               signups={raid.signups.filter((signup) => signup.role === role)}
-              canInspect={canInspect}
-              onInspect={setInspected}
+              onOpen={setOpened}
             />
           ))}
         </div>
       )}
-      {inspected && (
-        <EquipmentDialog raidId={raid.id} signup={inspected} onClose={() => setInspected(null)} />
-      )}
+      {opened && <CharacterDialog character={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }
@@ -38,13 +40,11 @@ export function SignupList({ raid, mine }: { raid: RaidDetail; mine: Signup | nu
 function RoleCard({
   role,
   signups,
-  canInspect,
-  onInspect,
+  onOpen,
 }: {
   role: Role;
   signups: Signup[];
-  canInspect: (signup: Signup) => boolean;
-  onInspect: (signup: Signup) => void;
+  onOpen: (character: Character) => void;
 }) {
   const [present, maybe, absent] = ATTENDANCES.map((attendance) =>
     signups.filter((signup) => signup.attendance === attendance),
@@ -63,20 +63,23 @@ function RoleCard({
         <p className="text-xs text-muted">{counts.filter(Boolean).join(' · ')}</p>
       </div>
       <ul className="space-y-3">
-        {[...present, ...maybe, ...absent].map((signup) => (
-          <li key={signup.id} className="flex items-start justify-between gap-2">
-            <SignupLabel signup={signup} />
-            {canInspect(signup) && (
-              <Button
-                variant="secondary"
-                className="shrink-0 px-2.5 text-xs"
-                onClick={() => onInspect(signup)}
-              >
-                Équipement
-              </Button>
-            )}
-          </li>
-        ))}
+        {[...present, ...maybe, ...absent].map((signup) => {
+          const { id, character, sheetVisible } = signup;
+          return (
+            <li key={id} className="flex items-start justify-between gap-2">
+              <SignupLabel signup={signup} />
+              {character && sheetVisible && (
+                <Button
+                  variant="secondary"
+                  className="shrink-0 px-2.5 text-xs"
+                  onClick={() => onOpen(character)}
+                >
+                  Fiche
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

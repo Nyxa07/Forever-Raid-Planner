@@ -71,17 +71,20 @@ describe('client Blizzard', () => {
       '/profile/user/wow': {
         wow_accounts: [{ characters: slugs.map((slug, id) => ({ ...listed, id, slug })) }],
       },
-      '/profile/wow/character/en-guilde': { ...profile, guild: { id: 5, name: 'Veilleurs' } },
+      '/profile/wow/character/en-guilde': {
+        ...profile,
+        guild: { id: 5, name: 'Veilleurs', slug: 'veilleurs' },
+      },
       '/profile/wow/character/sans-guilde': profile,
       '/profile/wow/character/en-panne': 500,
     });
     const { characters, complete } = await client.accountCharacters('jeton');
     expect(complete).toBe(true);
-    expect(characters.map((c) => [c.guildId, c.guildName])).toEqual([
-      [5, 'Veilleurs'],
-      [null, null],
-      [undefined, undefined],
-      [undefined, undefined],
+    expect(characters.map((c) => c.guild)).toEqual([
+      { id: 5, name: 'Veilleurs', slug: 'veilleurs' },
+      null,
+      undefined,
+      undefined,
     ]);
   });
 
@@ -123,30 +126,146 @@ describe('client Blizzard', () => {
     await expect(client.character('en-panne')).rejects.toThrow('500');
   });
 
-  it("complète le niveau d'objet par Forever, puis Classic Era, puis renonce", async () => {
-    const piece = (id: number, slot: string, level?: number) => ({
-      item: { id },
-      slot: { type: slot, name: slot },
-      name: `Objet ${id}`,
-      quality: { type: 'EPIC' },
-      ...(level && { level: { value: level } }),
+  it('lit la fiche détaillée, avec les métiers en français', async () => {
+    const ids: Record<string, number> = { Armes: 161, Fureur: 164, Protection: 163 };
+    const tree = (specialization_name: string, spent_points: number) => ({
+      specialization: { id: ids[specialization_name] },
+      specialization_name,
+      spent_points,
+    });
+    const profession = (id: number, name: string, skill_points: number) => ({
+      profession: { id, name },
+      tiers: [{ skill_points, max_skill_points: 300 }],
     });
     const { client } = clientFor({
       '/profile/wow/character/a-b/equipment': {
         equipped_items: [
-          piece(1, 'HEAD', 66),
-          piece(2, 'CHEST'),
-          piece(3, 'LEGS'),
-          piece(4, 'FEET'),
+          {
+            item: { id: 7 },
+            slot: { type: 'HEAD', name: 'Tête' },
+            name: 'Heaume',
+            quality: { type: 'EPIC' },
+            enchantments: [{ display_string: 'Enchanté : +8 Endurance' }],
+          },
+          { cassé: true },
         ],
       },
+      '/profile/wow/character/a-b/specializations': {
+        specialization_groups: [
+          { is_active: false, specializations: [tree('Armes', 51)] },
+          {
+            is_active: true,
+            specializations: [tree('Armes', 5), tree('Fureur', 0), tree('Protection', 46)],
+          },
+        ],
+      },
+      '/profile/wow/character/a-b/professions': {
+        primaries: [profession(165, 'Leatherworking', 263), profession(9999, 'Jewels', 1)],
+        secondaries: [profession(356, 'Fishing', 300)],
+      },
+    });
+    expect(await client.sheet('a-b')).toEqual({
+      equipment: [
+        {
+          slot: 'HEAD',
+          slotName: 'Tête',
+          itemId: 7,
+          name: 'Heaume',
+          quality: 'EPIC',
+          itemLevel: null,
+          enchantments: ['+8 Endurance'],
+        },
+      ],
+      specializations: [
+        { isActive: false, trees: [{ id: 161, name: 'Armes', points: 51 }] },
+        {
+          isActive: true,
+          trees: [
+            { id: 163, name: 'Protection', points: 46 },
+            { id: 161, name: 'Armes', points: 5 },
+          ],
+        },
+      ],
+      professions: [
+        { name: 'Travail du cuir', level: 263, maxLevel: 300, isPrimary: true },
+        { name: 'Jewels', level: 1, maxLevel: 300, isPrimary: true },
+        { name: 'Pêche', level: 300, maxLevel: 300, isPrimary: false },
+      ],
+    });
+  });
+
+  it("montre l'équipement même sans spécialisations ni métiers, et rien sans équipement", async () => {
+    const { client, warnings } = clientFor({
+      '/profile/wow/character/a-b/equipment': { equipped_items: [] },
+      '/profile/wow/character/a-b/professions': { primaries: 'autre format' },
+      '/profile/wow/character/sans-stuff/professions': { primaries: [] },
+    });
+    // null, et non une liste vide : l'app garde alors ce qu'elle connaissait.
+    expect(await client.sheet('a-b')).toEqual({
+      equipment: [],
+      specializations: null,
+      professions: null,
+    });
+    expect(warnings).toEqual(['Réponse Blizzard au format inattendu : métiers (primaries)']);
+    expect(await client.sheet('sans-stuff')).toBeNull();
+  });
+
+  it("lit les membres d'une guilde, et signale une liste incomplète", async () => {
+    const entry = (id: number) => ({
+      rank: 5,
+      character: { ...listed, id, slug: `m${id}`, playable_class: { id: 11 } },
+    });
+    const { client } = clientFor({
+      '/data/wow/guild/veilleurs/roster': { members: [entry(1), entry(2)] },
+      '/data/wow/guild/abimee/roster': { members: [entry(1), { character: {} }] },
+    });
+    const members = await client.guildMembers('veilleurs');
+    expect(members).toMatchObject({
+      members: [{ id: 1, slug: 'm1', level: 60, className: 'Druide' }, { id: 2 }],
+      complete: true,
+      asOf: expect.any(Date),
+    });
+    // Absents de la liste : les inventer écraserait ce que la fiche a donné.
+    for (const unknown of ['raceName', 'rulesetName', 'guild'])
+      expect(members?.members[0]).not.toHaveProperty(unknown);
+    expect(await client.guildMembers('abimee')).toMatchObject({
+      members: [{ id: 1 }],
+      complete: false,
+    });
+    expect(await client.guildMembers('inconnue')).toBeNull();
+  });
+
+  it("complète le niveau d'un objet par Forever, puis Classic Era, puis renonce", async () => {
+    const { client } = clientFor({
       '/data/wow/item/2': { level: 71 },
       'classic:/data/wow/item/2': { level: 1 },
       'classic:/data/wow/item/3': { level: 60 },
-      '/data/wow/media/item/1': { assets: [{ key: 'icon', value: 'https://render.test/1.jpg' }] },
+      '/data/wow/item/5': 500,
+      '/data/wow/media/item/2': { assets: [{ key: 'icon', value: 'https://render.test/2.jpg' }] },
     });
-    const items = await client.equipment('a-b');
-    expect(items?.map((i) => i.itemLevel)).toEqual([66, 71, 60, null]);
-    expect(items?.map((i) => i.iconUrl)).toEqual(['https://render.test/1.jpg', null, null, null]);
+    expect(await client.item(2)).toEqual({ level: 71, iconUrl: 'https://render.test/2.jpg' });
+    expect(await client.item(3)).toEqual({ level: 60, iconUrl: null });
+    expect(await client.item(4)).toEqual({ level: null, iconUrl: null });
+    await expect(client.item(5)).rejects.toThrow('500');
+  });
+
+  it('espace ses requêtes pour rester sous la limite de Blizzard', async () => {
+    const waits: number[] = [];
+    const client = createBlizzardClient({
+      clientId: 'id',
+      clientSecret: 'secret',
+      region: 'eu',
+      redirectUri: 'http://localhost:4100/auth/callback',
+      now: () => 1_000,
+      wait: async (ms) => {
+        waits.push(ms);
+      },
+      fetch: async (input) =>
+        String(input).endsWith('/token')
+          ? Response.json({ access_token: 'app', expires_in: 86_399 })
+          : new Response('{}', { status: 404 }),
+    });
+    await Promise.all(['a', 'b', 'c'].map((slug) => client.character(slug)));
+    expect(waits).toEqual([20, 40, 60]);
   });
 });

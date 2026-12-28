@@ -70,4 +70,8 @@ L'API de WoW Forever n'est pas documentée par Blizzard et peut changer. Le toke
 joueur n'est jamais conservé. Ses personnages et son BattleTag sont rafraîchis, ou effacés avant
 30 jours, comme l'exigent les conditions d'utilisation de l'API.
 
+L'app garde aussi les personnages de toute la guilde de ses utilisateurs, avec leur équipement, leurs
+spécialisations et leurs métiers : seuls les membres de cette guilde les voient. Ils sont relus chaque
+jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utilisateur n'est de la guilde.
+
 Projet de fans, non affilié à Blizzard Entertainment.

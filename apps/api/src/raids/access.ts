@@ -1,4 +1,4 @@
-import { and, eq, exists, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import { findGuildName } from '../characters/store.ts';
 import type { DbOrTx } from '../db/index.ts';
 import { characters, raidManagers, raids, signups } from '../db/schema.ts';
@@ -61,6 +61,16 @@ export function findOwnedRaid(db: DbOrTx, raidId: string, userId: number): RaidR
   const { raid, isOwner } = findRaid(db, raidId, userId);
   if (!isOwner) throw forbidden('Action réservée au propriétaire du raid');
   return raid;
+}
+
+/** Vrai si le personnage est inscrit à un raid que l'utilisateur gère. */
+export function managesSignupOf(db: DbOrTx, userId: number, characterId: number): boolean {
+  const { query, isManager } = raidsSeenBy(db, userId);
+  const signedUp = db
+    .select({ id: signups.raidId })
+    .from(signups)
+    .where(eq(signups.characterId, characterId));
+  return !!query.where(and(isManager, inArray(raids.id, signedUp))).get();
 }
 
 export function hasStarted(startsAt: Date, now: Date): boolean {

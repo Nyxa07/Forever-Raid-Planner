@@ -1,10 +1,16 @@
 import type { Attendance, Role } from '@frp/shared';
-import type { BlizzardCharacter, BlizzardItem } from '../src/blizzard/client.ts';
+import type {
+  BlizzardCharacter,
+  BlizzardGuild,
+  BlizzardItem,
+  BlizzardSheet,
+  WornItem,
+} from '../src/blizzard/client.ts';
 
 /**
  * Marque tout ce qui est fictif : comptes, codes de connexion et slugs. Blizzard n'en renvoie jamais
  * de tels, et n'est donc jamais interrogé pour un joueur fictif. De même, les identifiants de
- * personnages et de guildes sont négatifs.
+ * personnages, de guildes et d'objets sont négatifs.
  */
 export const FICTIONAL = 'fictif:';
 
@@ -21,13 +27,8 @@ const CLASSES = {
 };
 type ClassName = keyof typeof CLASSES;
 
-interface Guild {
-  guildId: number | null;
-  guildName: string | null;
-}
-export const GUILD = { guildId: -1, guildName: 'Les Veilleurs' };
-export const OTHER_GUILD = { guildId: -2, guildName: 'La Cendre et le Givre' };
-const NO_GUILD: Guild = { guildId: null, guildName: null };
+export const GUILD = { id: -1, name: 'Les Veilleurs', slug: `${FICTIONAL}veilleurs` };
+export const OTHER_GUILD = { id: -2, name: 'La Cendre et le Givre', slug: `${FICTIONAL}cendre` };
 
 interface Traits {
   /** Réponse au raid à composer ; null si le joueur n'y a pas encore répondu. */
@@ -35,11 +36,11 @@ interface Traits {
   comment: string;
   /** Classe d'un second personnage. */
   alt?: ClassName;
-  guild: Guild;
+  guild: BlizzardGuild | null;
   /** Ce que ce joueur permet d'essayer : il figure alors en tête de la page de connexion. */
   hint?: string;
-  /** Équipement illisible : partage désactivé par le joueur, ou Blizzard en panne. */
-  equipment: 'shown' | 'hidden' | 'down';
+  /** Fiche illisible : partage désactivé par le joueur, ou Blizzard en panne. */
+  sheet: 'shown' | 'hidden' | 'down';
 }
 
 type PlayerRow = [
@@ -105,7 +106,7 @@ const ROWS: PlayerRow[] = [
   ['Pyro', 'Cendre', 'Vif', 'mage', 'dps', { alt: 'démoniste' }],
   ['Carquois', 'Fenris', 'Longtrait', 'chasseur', 'dps'],
   ['Faucon', 'Maëlle', 'Ventarc', 'chasseur', 'dps'],
-  ['Ombrelin', 'Sicaire', 'Ombrelin', 'voleur', 'dps', { equipment: 'hidden' }],
+  ['Ombrelin', 'Sicaire', 'Ombrelin', 'voleur', 'dps', { sheet: 'hidden' }],
   [
     'Lamefine',
     'Ysolde',
@@ -118,7 +119,7 @@ const ROWS: PlayerRow[] = [
     },
   ],
   ['Pacte', 'Malvina', 'Noirpacte', 'démoniste', 'dps'],
-  ['Braise', 'Corvin', 'Sangsue', 'démoniste', 'dps', { equipment: 'down' }],
+  ['Braise', 'Corvin', 'Sangsue', 'démoniste', 'dps', { sheet: 'down' }],
   ['Hache', 'Borin', 'Hachegrise', 'guerrier', 'dps'],
   ['Rempart', 'Garance', 'Acier', 'guerrier', 'dps', { alt: 'paladin' }],
   ['Vengeur', 'Roland', 'Jugement', 'paladin', 'dps'],
@@ -166,7 +167,7 @@ const ROWS: PlayerRow[] = [
     'Lointain',
     'voleur',
     null,
-    { guild: NO_GUILD, hint: 'sans guilde : ne voit que les raids ouverts par leur lien' },
+    { guild: null, hint: 'sans guilde : ne voit que les raids ouverts par leur lien' },
   ],
 ];
 
@@ -176,7 +177,7 @@ function character(
   surname: string,
   className: ClassName,
   level: number,
-  guild: Guild,
+  guild: BlizzardGuild | null,
 ): BlizzardCharacter {
   return {
     id,
@@ -187,7 +188,7 @@ function character(
     ...CLASSES[className],
     faction: 'ALLIANCE',
     rulesetName: 'Normal',
-    ...guild,
+    guild,
   };
 }
 
@@ -196,11 +197,11 @@ export const PLAYERS = ROWS.map(([pseudo, name, surname, className, role, traits
     attendance: 'present',
     comment: '',
     guild: GUILD,
-    equipment: 'shown',
+    sheet: 'shown',
     ...traits,
   };
   const main = character(-1 - i, name, surname, className, 60, guild);
-  const second = alt && character(-1001 - i, name, 'Second', alt, 20 + i, guild);
+  const second = alt && character(-1001 - i, name, 'Second', alt, 20 + (i % 40), guild);
   return {
     ...rest,
     /** Identifiant de compte, qui sert aussi de code de connexion et de jeton. */
@@ -220,6 +221,23 @@ export type Player = (typeof PLAYERS)[number];
  * suit le dernier connecté.
  */
 export const RECRUIT = character(-9999, 'Recrue', 'Fictive', 'paladin', 10, GUILD);
+
+/** Membres de la guilde dont le joueur n'utilise pas l'app. Les derniers sont trop jeunes pour une fiche. */
+const GUESTS: [name: string, surname: string, className: ClassName, level: number][] = [
+  ['Perrin', 'Cendrebois', 'chasseur', 60],
+  ['Solène', 'Brumeval', 'prêtre', 60],
+  ['Gaspard', 'Tournevis', 'mage', 60],
+  ['Yseult', 'Noirépine', 'démoniste', 58],
+  ['Bertille', 'Fontclaire', 'paladin', 52],
+  ['Oswin', 'Marteau', 'guerrier', 47],
+  ['Lison', 'Futaie', 'druide', 33],
+  ['Anatole', 'Petitpas', 'voleur', 9],
+  ['Capucine', 'Tourbière', 'chaman', 4],
+];
+
+export const GUILD_GUESTS = GUESTS.map(([name, surname, className, level], i) =>
+  character(-2001 - i, name, surname, className, level, GUILD),
+);
 
 const ICON =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"%3E%3Crect width="8" height="8" fill="%23554433"/%3E%3Cpath d="M4 1 7 4 4 7 1 4z" fill="%23c9a227"/%3E%3C/svg%3E';
@@ -243,21 +261,74 @@ const SLOTS: [slot: string, slotName: string, item: string][] = [
   ['TABARD', 'Tabard', 'Tabard de guilde'],
 ];
 
-/** Équipement tiré de l'identifiant du personnage : varié, mais toujours le même pour chacun. */
-export function equipmentOf({ id }: BlizzardCharacter): BlizzardItem[] {
-  return SLOTS.map(([slot, slotName, name], i) => {
-    const roll = (-id * 7 + i * 5) % 19;
-    const cosmetic = slot === 'SHIRT' || slot === 'TABARD';
-    return {
-      slot,
-      slotName,
-      itemId: 50_000 + i,
-      name,
-      quality: cosmetic ? 'COMMON' : roll > 11 ? 'EPIC' : roll > 3 ? 'RARE' : 'UNCOMMON',
-      // Comme en vrai, le niveau des objets propres à Forever est souvent inconnu.
-      itemLevel: cosmetic ? 1 : roll % 4 === 0 ? null : 55 + roll,
-      iconUrl: roll % 6 === 0 ? null : ICON,
-      enchantments: roll % 5 === 1 ? ['+8 Endurance'] : [],
-    };
+/** Spécialisations de chaque classe, dans l'ordre des arbres du jeu. */
+const TREES: Record<number, [string, string, string]> = {
+  1: ['Armes', 'Fureur', 'Protection'],
+  2: ['Sacré', 'Protection', 'Vindicte'],
+  3: ['Maîtrise des bêtes', 'Précision', 'Survie'],
+  4: ['Assassinat', 'Combat', 'Finesse'],
+  5: ['Discipline', 'Sacré', 'Ombre'],
+  7: ['Élémentaire', 'Amélioration', 'Restauration'],
+  8: ['Arcanes', 'Feu', 'Givre'],
+  9: ['Affliction', 'Démonologie', 'Destruction'],
+  11: ['Équilibre', 'Combat farouche', 'Restauration'],
+};
+const PROFESSIONS = ['Forge', 'Alchimie', 'Couture', 'Minage', 'Herboristerie', 'Enchantement'];
+
+/** Fiche tirée de l'identifiant du personnage : variée, mais toujours la même pour chacun. */
+export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardSheet {
+  const trees = TREES[classId] ?? ['?', '?', '?'];
+  const tree = (index: number, points: number) => ({
+    id: classId * 10 + (index % 3),
+    name: trees[index % 3] ?? '?',
+    points,
   });
+  const specialization = (isActive: boolean, main: number) => ({
+    isActive,
+    trees: [
+      tree(main, Math.max(1, level - 29)),
+      tree(main + 1, Math.max(1, Math.floor(level / 3))),
+    ],
+  });
+  const profession = (index: number, isPrimary = true) => ({
+    name: PROFESSIONS[index % PROFESSIONS.length] ?? '?',
+    level: Math.min(300, level * 5 - (-id % 4) * 5),
+    maxLevel: 300,
+    isPrimary,
+  });
+  return {
+    equipment: SLOTS.map(([slot, slotName, name], i): WornItem => {
+      const roll = (-id * 7 + i * 5) % 19;
+      const cosmetic = slot === 'SHIRT' || slot === 'TABARD';
+      return {
+        slot,
+        slotName,
+        itemId: -(i * 100 + (cosmetic ? 99 : roll) + 1),
+        name,
+        quality: cosmetic ? 'COMMON' : roll > 11 ? 'EPIC' : roll > 3 ? 'RARE' : 'UNCOMMON',
+        itemLevel: null,
+        enchantments: roll % 5 === 1 ? ['+8 Endurance'] : [],
+      };
+    }),
+    specializations: [
+      specialization(true, -id),
+      ...(id % 2 === 0 ? [specialization(false, -id + 1)] : []),
+    ],
+    professions: [
+      profession(-id),
+      profession(-id + 1),
+      { name: 'Cuisine', level: level * 3, maxLevel: 300, isPrimary: false },
+    ],
+  };
+}
+
+/** Objet d'une fiche fictive : son identifiant porte son tirage. */
+export function itemOf(id: number): BlizzardItem {
+  const roll = (-id - 1) % 100;
+  if (roll === 99) return { level: 1, iconUrl: ICON };
+  return {
+    // Comme en vrai, le niveau des objets propres à Forever est souvent inconnu.
+    level: roll % 4 === 0 ? null : 55 + roll,
+    iconUrl: roll % 6 === 0 ? null : ICON,
+  };
 }

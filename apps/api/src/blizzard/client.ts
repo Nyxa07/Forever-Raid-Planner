@@ -1,6 +1,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Faction } from '@frp/shared';
+import { CLASSES, type Faction, type Profession, type Specialization } from '@frp/shared';
 import { z } from 'zod';
+import { professionName } from './professions.ts';
+
+export interface BlizzardGuild {
+  id: number;
+  name: string;
+  /** Adresse de la guilde, pour en lire les membres. */
+  slug: string | null;
+}
 
 /** Un personnage tel que l'app le connaît, débarrassé du format Blizzard. */
 export interface BlizzardCharacter {
@@ -15,8 +23,23 @@ export interface BlizzardCharacter {
   faction: Faction;
   rulesetName: string | null;
   /** null sans guilde ; absent quand la guilde n'a pas pu être lue. */
-  guildId?: number | null;
-  guildName?: string | null;
+  guild?: BlizzardGuild | null;
+  /** Dernière partie du joueur, dont date toute la fiche ; absente de la liste d'un compte. */
+  lastPlayedAt?: Date | null;
+}
+
+/** Un personnage tel que le décrit la liste d'une guilde. */
+export type GuildMember = Omit<
+  BlizzardCharacter,
+  'raceName' | 'rulesetName' | 'guild' | 'lastPlayedAt'
+>;
+
+export interface GuildMemberList {
+  members: GuildMember[];
+  /** Même sens que dans `CharacterList`. */
+  complete: boolean;
+  /** Date de la liste : elle peut retarder sur la fiche d'un joueur, ou l'inverse. */
+  asOf: Date;
 }
 
 export interface CharacterList {
@@ -25,15 +48,29 @@ export interface CharacterList {
   complete: boolean;
 }
 
-export interface BlizzardItem {
+/** Une pièce d'équipement, telle que portée. */
+export interface WornItem {
   slot: string;
   slotName: string;
   itemId: number;
   name: string;
   quality: string;
+  /** Rarement donné ici : voir `item`. */
   itemLevel: number | null;
-  iconUrl: string | null;
   enchantments: string[];
+}
+
+export interface BlizzardSheet {
+  equipment: WornItem[];
+  /** null si Blizzard ne les a pas donnés cette fois, à ne pas confondre avec une liste vide. */
+  specializations: Specialization[] | null;
+  professions: Profession[] | null;
+}
+
+/** Un objet, quel que soit son porteur ; null pour ce que Blizzard ne publie pas. */
+export interface BlizzardItem {
+  level: number | null;
+  iconUrl: string | null;
 }
 
 /** Seule porte vers Battle.net. L'API Forever n'est pas documentée : toute surprise se traite ici. */
@@ -45,7 +82,11 @@ export interface BlizzardClient {
   accountCharacters(userToken: string): Promise<CharacterList>;
   /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, partage désactivé, ou à tort. */
   character(slug: string): Promise<BlizzardCharacter | null>;
-  equipment(slug: string): Promise<BlizzardItem[] | null>;
+  /** Équipement, spécialisations et métiers ; null dans les mêmes cas que `character`. */
+  sheet(slug: string): Promise<BlizzardSheet | null>;
+  /** Tous les membres, même sans fiche. */
+  guildMembers(slug: string): Promise<GuildMemberList | null>;
+  item(id: number): Promise<BlizzardItem>;
 }
 
 export class BlizzardError extends Error {
@@ -60,7 +101,8 @@ export class BlizzardError extends Error {
 const OAUTH = 'https://oauth.battle.net';
 const TIMEOUT_MS = 10_000;
 const MAX_CONCURRENT = 20;
-const DAY_MS = 86_400_000;
+/** Blizzard refuse au-delà de 100 requêtes par seconde : en envoyer deux fois moins. */
+const MIN_GAP_MS = 20;
 /** Attentes avant de reposer une question refusée car trop de requêtes sont parties à la fois. */
 const RETRY_AFTER_MS = [1_000, 3_000];
 
@@ -83,8 +125,10 @@ const listedCharacter = baseCharacter.extend({ playable_class: named, playable_r
 const profileCharacter = baseCharacter.extend({
   character_class: named,
   race: named,
-  guild: z.object({ id: z.number(), name: z.string() }).nullish(),
+  guild: z.object({ id: z.number(), name: z.string(), slug: z.string().nullish() }).nullish(),
+  last_login_timestamp: z.number().nullish(),
 });
+const guildMember = z.object({ character: listedCharacter });
 
 const equipped = z.object({
   item: z.object({ id: z.number() }),
@@ -94,6 +138,40 @@ const equipped = z.object({
   level: z.object({ value: z.number() }).nullish(),
   enchantments: z.array(z.object({ display_string: z.string().nullish() })).nullish(),
 });
+
+const talents = z.object({
+  specialization_groups: z
+    .array(
+      z.object({
+        is_active: z.boolean().nullish(),
+        specializations: z
+          .array(
+            z.object({
+              specialization: z.object({ id: z.number() }),
+              specialization_name: z.string().nullish(),
+              spent_points: z.number().nullish(),
+            }),
+          )
+          .nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+const learned = z
+  .array(
+    z.object({
+      profession: named,
+      tiers: z
+        .array(z.object({ skill_points: z.number(), max_skill_points: z.number() }))
+        .nullish(),
+    }),
+  )
+  .nullish();
+const professions = z.object({ primaries: learned, secondaries: learned });
+
+const itemLevel = z.object({ level: z.number() });
+const itemMedia = z.object({ assets: z.array(z.object({ key: z.string(), value: z.string() })) });
 
 /** Forever adresse un personnage par « prénom-nom » en minuscules, sans royaume. */
 export function characterSlug(name: string, surname: string): string {
@@ -113,11 +191,57 @@ function toCharacter(
     slug: c.slug ?? characterSlug(c.name, surname),
     level: c.level,
     classId: cls.id,
-    className: cls.name ?? 'Classe inconnue',
+    className: cls.name ?? CLASSES[cls.id]?.name ?? 'Classe inconnue',
     raceName: race.name ?? 'Race inconnue',
     faction: c.faction,
     rulesetName: c.ruleset?.name ?? null,
   };
+}
+
+function toWornItem(i: z.infer<typeof equipped>): WornItem {
+  return {
+    slot: i.slot.type,
+    slotName: i.slot.name ?? i.slot.type,
+    itemId: i.item.id,
+    name: i.name ?? `Objet ${i.item.id}`,
+    quality: i.quality?.type ?? 'COMMON',
+    itemLevel: i.level?.value ?? null,
+    enchantments: (i.enchantments ?? []).flatMap(
+      (e) => e.display_string?.replace(/^Enchanté\s*:\s*/, '') ?? [],
+    ),
+  };
+}
+
+function toSpecializations(body: z.infer<typeof talents>): Specialization[] {
+  const groups = body.specialization_groups ?? [];
+  return groups.flatMap(({ is_active, specializations }) => {
+    const trees = (specializations ?? [])
+      .map((tree) => ({
+        id: tree.specialization.id,
+        name: tree.specialization_name ?? '?',
+        points: tree.spent_points ?? 0,
+      }))
+      .filter((tree) => tree.points > 0)
+      .sort((a, b) => b.points - a.points);
+    return trees.length > 0 ? [{ isActive: is_active ?? groups.length === 1, trees }] : [];
+  });
+}
+
+function toProfessions(body: z.infer<typeof professions>): Profession[] {
+  const read = (list: z.infer<typeof learned>, isPrimary: boolean) =>
+    (list ?? []).flatMap(({ profession, tiers }) => {
+      const best = tiers?.toSorted((a, b) => b.skill_points - a.skill_points)[0];
+      if (!best) return [];
+      return [
+        {
+          name: professionName(profession.id, profession.name),
+          level: best.skill_points,
+          maxLevel: best.max_skill_points,
+          isPrimary,
+        },
+      ];
+    });
+  return [...read(body.primaries, true), ...read(body.secondaries, false)];
 }
 
 export interface BlizzardOptions {
@@ -142,12 +266,13 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
 
   let active = 0;
   const waiting: (() => void)[] = [];
+  let nextStartAt = 0;
   let appToken: { value: Promise<string>; expiresAt: number } | null = null;
-  const itemCache = new Map<string, { value: unknown; expiresAt: number }>();
 
   const warned = new Set<string>();
-  /** Lit une réponse, ou null si son format a changé. Seuls les noms des champs sont journalisés. */
+  /** Lit une réponse, ou null si elle manque ou si son format a changé. Seuls les noms des champs sont journalisés. */
   function read<T>(what: string, schema: z.ZodType<T>, body: unknown): T | null {
+    if (body === null) return null;
     const parsed = schema.safeParse(body);
     if (parsed.success) return parsed.data;
     const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))].join(
@@ -167,6 +292,9 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
     if (active >= MAX_CONCURRENT) await new Promise<void>((resolve) => waiting.push(resolve));
     else active++;
     try {
+      const start = Math.max(now(), nextStartAt);
+      nextStartAt = start + MIN_GAP_MS;
+      if (start > now()) await wait(start - now());
       return await doFetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (cause) {
       throw new BlizzardError(`Battle.net injoignable (${(cause as Error).name})`, null);
@@ -209,74 +337,38 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
   }
 
   /** Renvoie null sur 404, lève BlizzardError sur tout autre échec. */
-  async function get(
+  async function ask(
     path: string,
     kind: 'profile-forever' | 'static-forever' | 'static-classic1x',
     userToken?: string,
-  ): Promise<unknown | null> {
+  ): Promise<Response | null> {
     const url = `${api}${path}?namespace=${kind}-${region}&locale=fr_FR`;
     const bearer = userToken ?? (await getAppToken());
-    const ask = () => request(url, { headers: { authorization: `Bearer ${bearer}` } });
-    let res = await ask();
+    const send = () => request(url, { headers: { authorization: `Bearer ${bearer}` } });
+    let res = await send();
     for (const delay of RETRY_AFTER_MS) {
       if (res.status !== 429) break;
       await wait(delay);
-      res = await ask();
+      res = await send();
     }
     if (res.status === 404) return null;
     if (!res.ok) throw new BlizzardError(`Réponse ${res.status} de l'API Blizzard`, res.status);
-    return res.json();
+    return res;
   }
 
-  /** Données d'objet : stables et partagées, gardées un jour. Un échec vaut « inconnu ». */
-  async function itemData<T>(
-    path: string,
-    schema: z.ZodType<T>,
-    kind: 'static-forever' | 'static-classic1x' = 'static-forever',
-  ): Promise<T | null> {
-    const key = `${kind}${path}`;
-    const hit = itemCache.get(key);
-    if (hit && hit.expiresAt > now()) return hit.value as T | null;
-    try {
-      const body = await get(path, kind);
-      const value = body ? read('objet', schema, body) : null;
-      itemCache.set(key, { value, expiresAt: now() + DAY_MS });
-      return value;
-    } catch {
-      return null;
-    }
-  }
-
-  async function itemIcon(id: number): Promise<string | null> {
-    const media = await itemData(
-      `/data/wow/media/item/${id}`,
-      z.object({ assets: z.array(z.object({ key: z.string(), value: z.string() })) }),
-    );
-    return media?.assets.find((a) => a.key === 'icon')?.value ?? null;
-  }
-
-  /**
-   * Forever ne décrit qu'une partie de ses objets. Classic Era partage les identifiants et niveaux
-   * des objets d'origine et sert de repli ; les objets propres à Forever restent inconnus.
-   */
-  async function itemLevel(id: number): Promise<number | null> {
-    const path = `/data/wow/item/${id}`;
-    const schema = z.object({ level: z.number() });
-    const item =
-      (await itemData(path, schema)) ?? (await itemData(path, schema, 'static-classic1x'));
-    return item?.level ?? null;
-  }
+  const get = async (...args: Parameters<typeof ask>): Promise<unknown | null> =>
+    (await ask(...args))?.json() ?? null;
 
   async function character(slug: string): Promise<BlizzardCharacter | null> {
     const body = await get(`/profile/wow/character/${encodeURIComponent(slug)}`, 'profile-forever');
     if (!body) return null;
     const profile = read('fiche de personnage', profileCharacter, body);
     if (!profile) throw new BlizzardError('Fiche personnage au format inattendu', null);
-    const { character_class, race, guild } = profile;
+    const { character_class, race, guild, last_login_timestamp } = profile;
     return {
       ...toCharacter(profile, character_class, race),
-      guildId: guild?.id ?? null,
-      guildName: guild?.name ?? null,
+      guild: guild ? { id: guild.id, name: guild.name, slug: guild.slug ?? null } : null,
+      lastPlayedAt: last_login_timestamp ? new Date(last_login_timestamp) : null,
     };
   }
 
@@ -286,8 +378,9 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
    */
   async function withGuild(listed: BlizzardCharacter): Promise<BlizzardCharacter> {
     const profile = await character(listed.slug).catch(() => null);
-    if (!profile) return listed;
-    return { ...listed, guildId: profile.guildId, guildName: profile.guildName };
+    return profile
+      ? { ...listed, guild: profile.guild, lastPlayedAt: profile.lastPlayedAt }
+      : listed;
   }
 
   return {
@@ -342,35 +435,64 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
       return { characters, complete: entries.length > 0 && characters.length === entries.length };
     },
 
-    async equipment(slug) {
-      const body = await get(
-        `/profile/wow/character/${encodeURIComponent(slug)}/equipment`,
-        'profile-forever',
-      );
-      if (!body) return null;
-      const { equipped_items } = z
-        .object({ equipped_items: z.array(z.unknown()).default([]) })
-        .parse(body);
-      return Promise.all(
-        keepValid('équipement', equipped, equipped_items).map(async (i): Promise<BlizzardItem> => {
-          const [iconUrl, level] = await Promise.all([
-            itemIcon(i.item.id),
-            i.level?.value ?? itemLevel(i.item.id),
-          ]);
-          return {
-            slot: i.slot.type,
-            slotName: i.slot.name ?? i.slot.type,
-            itemId: i.item.id,
-            name: i.name ?? `Objet ${i.item.id}`,
-            quality: i.quality?.type ?? 'COMMON',
-            itemLevel: level,
-            iconUrl,
-            enchantments: (i.enchantments ?? []).flatMap(
-              (e) => e.display_string?.replace(/^Enchanté\s*:\s*/, '') ?? [],
-            ),
-          };
+    async sheet(slug) {
+      const part = (name: string) =>
+        get(`/profile/wow/character/${encodeURIComponent(slug)}/${name}`, 'profile-forever');
+      // Seul l'équipement est indispensable : le reste, illisible ou en panne, manque pour cette fois.
+      const [worn, specialized, trained] = await Promise.all([
+        part('equipment'),
+        part('specializations').catch(() => null),
+        part('professions').catch(() => null),
+      ]);
+      if (!worn) return null;
+      const list = z.object({ equipped_items: z.array(z.unknown()).default([]) }).parse(worn);
+      const talented = read('spécialisations', talents, specialized);
+      const skilled = read('métiers', professions, trained);
+      return {
+        equipment: keepValid('équipement', equipped, list.equipped_items).map(toWornItem),
+        specializations: talented && toSpecializations(talented),
+        professions: skilled && toProfessions(skilled),
+      };
+    },
+
+    async guildMembers(slug) {
+      const path = `/data/wow/guild/${encodeURIComponent(slug)}/roster`;
+      const res = await ask(path, 'profile-forever');
+      if (!res) return null;
+      const asOf = Date.parse(res.headers.get('last-modified') ?? '');
+      const { members } = z
+        .object({ members: z.array(z.unknown()).default([]) })
+        .parse(await res.json());
+      const readable = keepValid('membre de guilde', guildMember, members);
+      return {
+        members: readable.map(({ character: c }) => {
+          const {
+            raceName: _,
+            rulesetName: __,
+            ...member
+          } = toCharacter(c, c.playable_class, c.playable_race);
+          return member;
         }),
-      );
+        complete: members.length > 0 && readable.length === members.length,
+        asOf: new Date(Number.isNaN(asOf) ? now() : asOf),
+      };
+    },
+
+    /**
+     * Forever ne décrit qu'une partie de ses objets. Classic Era partage les identifiants et niveaux
+     * des objets d'origine et sert de repli ; les objets propres à Forever restent inconnus.
+     */
+    async item(id) {
+      const levelIn = async (kind: 'static-forever' | 'static-classic1x') => {
+        const body = await get(`/data/wow/item/${id}`, kind);
+        return read('objet', itemLevel, body)?.level ?? null;
+      };
+      const [media, level] = await Promise.all([
+        get(`/data/wow/media/item/${id}`, 'static-forever'),
+        levelIn('static-forever').then((known) => known ?? levelIn('static-classic1x')),
+      ]);
+      const icon = read('icône', itemMedia, media)?.assets.find((a) => a.key === 'icon');
+      return { level, iconUrl: icon?.value ?? null };
     },
   };
 }

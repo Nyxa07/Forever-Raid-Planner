@@ -1,11 +1,9 @@
 import type {
-  Equipment,
   RaidDetail,
   RaidInput,
   RaidPatch,
   RaidSummary,
   RosterInput,
-  Signup,
   SignupInput,
 } from '@frp/shared';
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,14 +22,6 @@ export const raidQuery = (id: string) =>
     // revenant sur l'onglet.
     staleTime: 30_000,
     refetchOnWindowFocus: 'always',
-  });
-
-export const equipmentQuery = (raidId: string, signup: Signup) =>
-  queryOptions({
-    // Le personnage fait partie de la clé : un joueur peut en changer sans changer d'inscription.
-    queryKey: ['equipment', raidId, signup.id, signup.character?.id],
-    queryFn: () => api<Equipment>(`/raids/${raidId}/signups/${signup.id}/equipment`),
-    staleTime: 15 * 60_000,
   });
 
 /** Le raid est réservé à une guilde dont l'utilisateur ne fait pas partie. */

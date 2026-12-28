@@ -73,6 +73,9 @@ function Header({ me }: { me: Me | null }) {
             <NavLink to="/" end className={link}>
               Raids
             </NavLink>
+            <NavLink to="/guilde" className={link}>
+              Guilde
+            </NavLink>
             <NavLink to="/personnages" className={link}>
               Mes personnages
             </NavLink>

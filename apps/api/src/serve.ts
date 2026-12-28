@@ -34,9 +34,8 @@ export async function serve(
     try {
       // D'abord : même si la suite échoue, ces données doivent disparaître à temps.
       purgeBackups(backupDir, new Date());
-      await runMaintenance(db, blizzard, new Date(), (err) =>
-        app.log.warn({ err }, 'personnage non rafraîchi'),
-      );
+      const onError = (err: unknown) => app.log.warn({ err }, 'guilde ou personnage non rafraîchi');
+      await runMaintenance({ db, blizzard, now: () => new Date(), onError });
       // Après la purge, pour ne pas sauvegarder des données à effacer.
       backupDb(db.$client, backupDir, new Date());
     } catch (err) {

@@ -28,7 +28,7 @@ const eveningAfter = (now: Date, days: number) =>
 
 /** L'officier dont les vrais comptes gèrent aussi les raids. */
 const [OFFICER, SECOND_OFFICER] = PLAYERS.map((player) => player.bnetId) as [string, string];
-const OTHER_OFFICER = PLAYERS.find(({ main }) => main.guildId === OTHER_GUILD.guildId)?.bnetId;
+const OTHER_OFFICER = PLAYERS.find(({ main }) => main.guild === OTHER_GUILD)?.bnetId;
 
 type Member = (typeof PLAYERS)[number] & { userId: number };
 type Answer = (member: Member) => Attendance | null;
@@ -63,13 +63,13 @@ function seedRaids(db: Db, members: Member[], now: Date) {
       startsAt: eveningAfter(now, 5),
       raidSize: 20,
       description: '',
-      guildId: GUILD.guildId,
+      guildId: GUILD.id,
       ...input,
     } satisfies RaidInput;
     const id = createRaid(db, ownerId, raid, at);
     for (const member of members) {
       const attendance = answer(member);
-      const invited = raid.guildId === null || raid.guildId === member.main.guildId;
+      const invited = raid.guildId === null || raid.guildId === member.main.guild?.id;
       if (!invited || !member.role || !attendance) continue;
       const { userId, main, role, comment } = member;
       saveSignup(db, id, userId, { characterId: main.id, role, attendance, comment }, at);
@@ -152,7 +152,7 @@ function seedRaids(db: Db, members: Member[], now: Date) {
   const elsewhere = {
     title: 'Hyjal, réservé à une autre guilde',
     startsAt: eveningAfter(now, 4),
-    guildId: OTHER_GUILD.guildId,
+    guildId: OTHER_GUILD.id,
   };
   open(idOf(OTHER_OFFICER), elsewhere, unlessAbsent);
 }

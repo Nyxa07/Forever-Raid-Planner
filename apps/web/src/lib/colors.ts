@@ -1,10 +1,10 @@
-import { CLASS_COLORS } from '@frp/shared';
+import { CLASSES } from '@frp/shared';
 
 /** Éclaircit les teintes trop sombres pour rester lisibles sur le fond (bleu, violet). */
 const readable = (color: string) => `oklch(from ${color} max(l, 0.7) c h)`;
 
 export function classColor(classId: number): string | undefined {
-  const color = CLASS_COLORS[classId];
+  const color = CLASSES[classId]?.color;
   return color && readable(color);
 }
 

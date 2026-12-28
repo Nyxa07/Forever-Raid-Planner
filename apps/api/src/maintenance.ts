@@ -1,48 +1,58 @@
-import { eq, isNull, lt, or } from 'drizzle-orm';
-import type { BlizzardClient } from './blizzard/client.ts';
+import { and, eq, isNotNull, isNull, lt, notExists, notInArray, or } from 'drizzle-orm';
 import { RETENTION_DAYS } from './blizzard/retention.ts';
-import type { Db } from './db/index.ts';
-import { characters, sessions, users } from './db/schema.ts';
+import { refreshCharacter } from './characters/refresh.ts';
+import { characters, guilds, sessions, sheets, users } from './db/schema.ts';
+import { hasAppUser, type SyncDeps, syncGuilds } from './guilds/sync.ts';
 
 const DAY_MS = 86_400_000;
 /** Moins d'un jour : chaque passage quotidien relit tout, et suit ainsi les changements de guilde. */
 const REFRESH_AFTER_DAYS = 0.5;
 
-/** Rafraîchit les personnages, puis efface toute donnée Blizzard trop ancienne. */
-export async function runMaintenance(
-  db: Db,
-  blizzard: BlizzardClient,
-  now: Date,
-  onRefreshError: (err: unknown) => void,
-) {
-  const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
+/** Rafraîchit les guildes et les personnages, puis efface toute donnée Blizzard trop ancienne. */
+export async function runMaintenance(deps: SyncDeps) {
+  const daysAgo = (days: number) => new Date(deps.now().getTime() - days * DAY_MS);
+  await syncGuilds(deps, daysAgo(REFRESH_AFTER_DAYS));
+  await refreshPlayers(deps, daysAgo(REFRESH_AFTER_DAYS));
+  // Celles que les fiches viennent de faire découvrir.
+  await syncGuilds(deps);
+  purge(deps, daysAgo(RETENTION_DAYS));
+}
 
-  const aging = db
+/** Relit les personnages des utilisateurs que la lecture des guildes n'a pas déjà relus. */
+async function refreshPlayers(deps: SyncDeps, readBefore: Date) {
+  const aging = deps.db
     .select({ id: characters.id, slug: characters.slug })
     .from(characters)
-    // Une guilde inconnue a pu ne pas être lue à la connexion : ne pas attendre pour la relire.
-    .where(or(lt(characters.refreshedAt, before(REFRESH_AFTER_DAYS)), isNull(characters.guildId)))
+    .leftJoin(guilds, eq(guilds.id, characters.guildId))
+    .where(
+      and(
+        isNotNull(characters.userId),
+        // Une guilde ou son adresse inconnue a pu ne pas être lue : ne pas attendre pour la relire.
+        or(lt(characters.refreshedAt, readBefore), isNull(guilds.slug)),
+      ),
+    )
     .all();
-  for (const { id, slug } of aging) {
-    const fresh = await blizzard.character(slug).catch((err) => {
-      onRefreshError(err);
-      return null;
-    });
-    // Même identifiant exigé : un nom libéré peut avoir été repris par quelqu'un d'autre.
-    if (fresh?.id === id) {
-      db.update(characters)
-        .set({ ...fresh, refreshedAt: now })
-        .where(eq(characters.id, id))
-        .run();
-    }
-  }
+  for (const character of aging) await refreshCharacter(deps, character).catch(deps.onError);
+}
 
+function purge({ db, now }: SyncDeps, keepAfter: Date) {
+  const followed = db.select({ id: guilds.id }).from(guilds).where(hasAppUser(db));
   db.delete(characters)
-    .where(lt(characters.refreshedAt, before(RETENTION_DAYS)))
+    .where(
+      or(
+        lt(characters.refreshedAt, keepAfter),
+        // Membres d'une guilde que plus aucun utilisateur ne suit.
+        and(
+          isNull(characters.userId),
+          or(isNull(characters.guildId), notInArray(characters.guildId, followed)),
+        ),
+      ),
+    )
     .run();
-  db.update(users)
-    .set({ battletag: null })
-    .where(lt(users.lastLoginAt, before(RETENTION_DAYS)))
+  db.delete(sheets).where(lt(sheets.checkedAt, keepAfter)).run();
+  db.delete(guilds)
+    .where(notExists(db.select().from(characters).where(eq(characters.guildId, guilds.id))))
     .run();
-  db.delete(sessions).where(lt(sessions.expiresAt, now)).run();
+  db.update(users).set({ battletag: null }).where(lt(users.lastLoginAt, keepAfter)).run();
+  db.delete(sessions).where(lt(sessions.expiresAt, now())).run();
 }

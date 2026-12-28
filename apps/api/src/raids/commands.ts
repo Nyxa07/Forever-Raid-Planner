@@ -7,7 +7,7 @@ import {
   type SignupInput,
 } from '@frp/shared';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
-import { isInGuild } from '../characters/store.ts';
+import { guildIdsOf } from '../characters/store.ts';
 import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, groupMembers, groups, raidManagers, raids, signups } from '../db/schema.ts';
 import { badRequest, conflict } from '../errors.ts';
@@ -26,7 +26,7 @@ function requireFuture(startsAt: Date, now: Date) {
 
 /** On ne réserve un raid qu'à une guilde dont on fait partie. */
 function requireOwnGuild(db: DbOrTx, userId: number, guildId: number | null) {
-  if (guildId !== null && !isInGuild(db, userId, guildId)) {
+  if (guildId !== null && !guildIdsOf(db, userId).has(guildId)) {
     throw badRequest('unknown_guild', "Aucun de tes personnages n'est dans cette guilde");
   }
 }

@@ -28,7 +28,7 @@ export function RaidPage() {
       {raid.isManager && <ManagerActions raid={raid} />}
       <MySignup raid={raid} mine={mine} />
       <RaidGroups raid={raid} mine={mine} />
-      <SignupList raid={raid} mine={mine} />
+      <SignupList raid={raid} />
       {raid.isManager && <Managers raid={raid} myUserId={myUserId} />}
     </div>
   );

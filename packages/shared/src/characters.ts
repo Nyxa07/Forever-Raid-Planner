@@ -41,16 +41,77 @@ export const equipmentItemSchema = z.object({
 });
 export type EquipmentItem = z.infer<typeof equipmentItemSchema>;
 
-export const equipmentSchema = z.object({
-  items: z.array(equipmentItemSchema),
+/** Aperçu d'un équipement, hors chemise, tabard et munitions. */
+export const gearSchema = z.object({
   /** Moyenne sur les pièces dont le niveau est connu ; null si aucune ne l'est. */
   averageItemLevel: z.number().nullable(),
   /** Pièces prises en compte dans la moyenne, et pièces qui devraient l'être. */
   knownItemLevels: z.number().int(),
   countedItems: z.number().int(),
-  fetchedAt: z.iso.datetime(),
+  /** Le niveau des pièces épiques manque souvent : leur nombre complète la moyenne. */
+  epicItems: z.number().int(),
 });
+export type Gear = z.infer<typeof gearSchema>;
+
+export const equipmentSchema = gearSchema.extend({ items: z.array(equipmentItemSchema) });
 export type Equipment = z.infer<typeof equipmentSchema>;
+
+export const specializationSchema = z.object({
+  /** Celle du personnage à sa dernière déconnexion ; il peut en avoir une seconde. */
+  isActive: z.boolean(),
+  /** Arbres de talents, du plus rempli au moins rempli : le premier donne son nom à la spécialisation. */
+  trees: z.array(z.object({ id: z.number().int(), name: z.string(), points: z.number().int() })),
+});
+export type Specialization = z.infer<typeof specializationSchema>;
+
+/** Arbre principal de la spécialisation active ; null sans aucun point de talent. */
+export const mainTree = (specializations: Specialization[]) =>
+  specializations.find((s) => s.isActive)?.trees[0] ?? null;
+
+export const professionSchema = z.object({
+  name: z.string(),
+  level: z.number().int(),
+  maxLevel: z.number().int(),
+  /** Faux pour la cuisine, la pêche et le secourisme, que tout le monde peut avoir. */
+  isPrimary: z.boolean(),
+});
+export type Profession = z.infer<typeof professionSchema>;
+
+/** Fiche détaillée d'un personnage. */
+export const characterSheetSchema = z.object({
+  character: characterSchema,
+  equipment: equipmentSchema,
+  specializations: z.array(specializationSchema),
+  professions: z.array(professionSchema),
+  /** Blizzard met la fiche à jour quand le joueur se déconnecte du jeu. */
+  lastPlayedAt: z.iso.datetime().nullable(),
+  /** Dernière fois que Blizzard a confirmé la fiche ; elle peut dater, s'il est en panne. */
+  checkedAt: z.iso.datetime(),
+});
+export type CharacterSheet = z.infer<typeof characterSheetSchema>;
+
+export const guildMemberSchema = characterSchema.omit({ guild: true }).extend({
+  /** Vrai si son joueur s'est déjà connecté à l'app. */
+  usesApp: z.boolean(),
+  /** null tant que sa fiche n'a pas été lue, ou s'il n'en a pas. */
+  sheet: z
+    .object({
+      gear: gearSchema,
+      /** Spécialisation active ; null sans aucun point de talent. */
+      specialization: z.string().nullable(),
+      /** Métiers principaux. */
+      professions: z.array(z.string()),
+    })
+    .nullable(),
+});
+export type GuildMember = z.infer<typeof guildMemberSchema>;
+
+export const guildDetailSchema = guildSchema.extend({
+  members: z.array(guildMemberSchema),
+  /** Vrai pendant que l'app lit les membres et leurs fiches chez Blizzard. */
+  syncing: z.boolean(),
+});
+export type GuildDetail = z.infer<typeof guildDetailSchema>;
 
 export const errorSchema = z.object({ code: z.string(), message: z.string() });
 export type ApiError = z.infer<typeof errorSchema>;

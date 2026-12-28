@@ -38,7 +38,7 @@ export function devRoutes(app: App, { db, webUrl, battleNetUrl }: DevRoutes) {
 
     const link = ({ bnetId, pseudo, main, hint }: Player) => {
       const href = `/auth/callback?${new URLSearchParams({ code: bnetId, state })}`;
-      const about = hint ?? [main.className, main.guildName].filter(Boolean).join(', ');
+      const about = hint ?? [main.className, main.guild?.name].filter(Boolean).join(', ');
       return `<li><a href="${escapeHtml(href)}">${pseudo}</a> <small>${about}</small></li>`;
     };
     const suggested = PLAYERS.filter((player) => player.hint);
@@ -47,7 +47,7 @@ export function devRoutes(app: App, { db, webUrl, battleNetUrl }: DevRoutes) {
     const byLink = db
       .select({ id: raids.id, title: raids.title })
       .from(raids)
-      .where(or(isNull(raids.guildId), ne(raids.guildId, GUILD.guildId)))
+      .where(or(isNull(raids.guildId), ne(raids.guildId, GUILD.id)))
       .all()
       .map(({ id, title }) => `<li><a href="${webUrl}/raids/${id}">${escapeHtml(title)}</a></li>`);
 

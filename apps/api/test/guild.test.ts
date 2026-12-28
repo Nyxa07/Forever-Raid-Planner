@@ -1,15 +1,25 @@
 import type { RaidSummary } from '@frp/shared';
 import { describe, expect, it } from 'vitest';
-import { character, fakeBlizzard, type Player, raidInput, setup } from './helpers.ts';
+import {
+  character,
+  fakeBlizzard,
+  type Player,
+  RIVAUX,
+  raidInput,
+  setup,
+  VEILLEURS,
+} from './helpers.ts';
 
-const veilleurs = { guildId: 5, guildName: 'Veilleurs' };
+const member = { guild: VEILLEURS };
+/** Ce que montre un raid réservé aux Veilleurs. */
+const reserved = { guildId: 5, guildName: 'Veilleurs' };
 
 /** Raid réservé aux Veilleurs, créé par le compte 1. Le compte 2 en est, le 3 est d'ailleurs. */
 async function setupGuildRaid() {
   const accounts = {
-    1: [character(1, veilleurs)],
-    2: [character(2), character(20, veilleurs)],
-    3: [character(3, { guildId: 6, guildName: 'Rivaux' })],
+    1: [character(1, member)],
+    2: [character(2), character(20, member)],
+    3: [character(3, { guild: RIVAUX })],
   };
   const blizzard = fakeBlizzard(accounts);
   const ctx = await setup(blizzard);
@@ -30,7 +40,7 @@ async function setupGuildRaid() {
 describe('raid de guilde', () => {
   it('se montre à la guilde, même sans le lien, et se refuse aux autres', async () => {
     const { created, guildmate, outsider, signup, titles, url } = await setupGuildRaid();
-    expect(created.json()).toMatchObject(veilleurs);
+    expect(created.json()).toMatchObject(reserved);
 
     expect(await titles(guildmate)).toEqual(['Hyjal du mercredi']);
     expect((await guildmate.call('GET', url)).statusCode).toBe(200);
@@ -64,12 +74,12 @@ describe('raid de guilde', () => {
 
   it("suit l'arrivée et le départ d'un membre, mais une panne n'exclut personne", async () => {
     const { accounts, login, titles } = await setupGuildRaid();
-    accounts[3] = [character(3, veilleurs)];
+    accounts[3] = [character(3, member)];
     expect(await titles(await login('3'))).toHaveLength(1);
     // Guilde illisible ce jour-là : la dernière connue reste.
     accounts[3] = [character(3)];
     expect(await titles(await login('3'))).toHaveLength(1);
-    accounts[3] = [character(3, { guildId: null, guildName: null })];
+    accounts[3] = [character(3, { guild: null })];
     expect(await titles(await login('3'))).toEqual([]);
   });
 
@@ -77,7 +87,7 @@ describe('raid de guilde', () => {
     const { outsider, owner, signup, titles, url } = await setupGuildRaid();
     await owner.call('PATCH', url, { guildId: null });
     expect((await signup(outsider, 3)).statusCode).toBe(200);
-    expect((await owner.call('PATCH', url, { guildId: 5 })).json()).toMatchObject(veilleurs);
+    expect((await owner.call('PATCH', url, { guildId: 5 })).json()).toMatchObject(reserved);
 
     expect((await outsider.call('GET', url)).statusCode).toBe(200);
     expect(await titles(outsider)).toHaveLength(1);
@@ -106,6 +116,6 @@ describe('raid de guilde', () => {
     await owner.call('PATCH', url, { guildId: 5 });
 
     const patched = await outsider.call('PATCH', url, { title: 'Reporté', guildId: 5 });
-    expect(patched.json()).toMatchObject({ title: 'Reporté', ...veilleurs });
+    expect(patched.json()).toMatchObject({ title: 'Reporté', ...reserved });
   });
 });

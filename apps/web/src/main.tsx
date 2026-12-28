@@ -10,6 +10,7 @@ import { RequestError } from './lib/api.ts';
 import { refusedSession, sessionQuery } from './lib/session.ts';
 import { CharactersPage } from './pages/CharactersPage.tsx';
 import { EditRaidPage } from './pages/EditRaidPage.tsx';
+import { GuildPage } from './pages/GuildPage.tsx';
 import { NewRaidPage } from './pages/NewRaidPage.tsx';
 import { RaidPage } from './pages/RaidPage.tsx';
 import { RaidsPage } from './pages/RaidsPage.tsx';
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: '/raids/:id', element: <RaidPage /> },
       { path: '/raids/:id/modifier', element: <EditRaidPage /> },
       { path: '/raids/:id/groupes', element: <RosterPage /> },
+      { path: '/guilde', element: <GuildPage /> },
       { path: '/personnages', element: <CharactersPage /> },
       { path: '*', element: <NotFound /> },
     ],

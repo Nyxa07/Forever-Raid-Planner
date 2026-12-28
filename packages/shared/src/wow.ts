@@ -35,15 +35,18 @@ export const ATTENDANCE_LABELS: Record<Attendance, string> = {
   absent: 'Absent',
 };
 
-/** Couleurs de classe usuelles du jeu, indexées par identifiant de classe Blizzard. */
-export const CLASS_COLORS: Record<number, string> = {
-  1: '#C69B6D',
-  2: '#F48CBA',
-  3: '#AAD372',
-  4: '#FFF468',
-  5: '#FFFFFF',
-  7: '#0070DD',
-  8: '#3FC7EB',
-  9: '#8788EE',
-  11: '#FF7C0A',
+/** En dessous, Blizzard ne donne pas de fiche à un personnage. */
+export const MIN_SHEET_LEVEL = 10;
+
+/** Classes de Forever, avec leur couleur usuelle, indexées par identifiant Blizzard. */
+export const CLASSES: Record<number, { name: string; color: string }> = {
+  1: { name: 'Guerrier', color: '#C69B6D' },
+  2: { name: 'Paladin', color: '#F48CBA' },
+  3: { name: 'Chasseur', color: '#AAD372' },
+  4: { name: 'Voleur', color: '#FFF468' },
+  5: { name: 'Prêtre', color: '#FFFFFF' },
+  7: { name: 'Chaman', color: '#0070DD' },
+  8: { name: 'Mage', color: '#3FC7EB' },
+  9: { name: 'Démoniste', color: '#8788EE' },
+  11: { name: 'Druide', color: '#FF7C0A' },
 };

@@ -10,7 +10,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router';
-import { charactersQuery, loginUrl } from '../../lib/api.ts';
+import { loginUrl } from '../../lib/api.ts';
+import { charactersQuery } from '../../lib/characters.ts';
 import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ChoiceGroup, Field, inputClass } from '../form.tsx';
 import { Button, buttonClass, LoadState, Notice } from '../ui.tsx';

@@ -36,6 +36,8 @@ export const signupSchema = z.object({
   playerName: z.string(),
   /** null quand les données Blizzard du personnage ont expiré. */
   character: characterSchema.nullable(),
+  /** Vrai si l'utilisateur peut ouvrir la fiche de ce personnage. */
+  sheetVisible: z.boolean(),
   role: z.enum(ROLES),
   attendance: z.enum(ATTENDANCES),
   comment: z.string(),

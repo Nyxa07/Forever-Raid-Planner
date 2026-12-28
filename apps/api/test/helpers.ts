@@ -1,6 +1,6 @@
 import type { RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
 import { buildApp } from '../src/app.ts';
-import type { BlizzardCharacter, BlizzardClient } from '../src/blizzard/client.ts';
+import type { BlizzardCharacter, BlizzardClient, BlizzardSheet } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
 
 export const WEB = 'http://localhost:8100';
@@ -21,6 +21,28 @@ export function character(id: number, over: Partial<BlizzardCharacter> = {}): Bl
   };
 }
 
+export const VEILLEURS = { id: 5, name: 'Veilleurs', slug: 'veilleurs' };
+export const RIVAUX = { id: 6, name: 'Rivaux', slug: 'rivaux' };
+
+/** Fiche dont chaque pièce est « EMPLACEMENT:identifiant d'objet ». */
+export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): BlizzardSheet => ({
+  equipment: pieces.map((piece) => {
+    const [slot = '', itemId] = piece.split(':');
+    return {
+      slot,
+      slotName: slot,
+      itemId: Number(itemId),
+      name: `Objet ${itemId}`,
+      quality: 'RARE',
+      itemLevel: null,
+      enchantments: [],
+    };
+  }),
+  specializations: [],
+  professions: [],
+  ...over,
+});
+
 /** Battle.net simulé : le code OAuth « 7 » connecte le compte 7, avec les personnages donnés. */
 export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {}) {
   const client: BlizzardClient = {
@@ -35,7 +57,9 @@ export function fakeBlizzard(accounts: Record<string, BlizzardCharacter[]> = {})
       return { characters, complete: characters.length > 0 };
     },
     character: async () => null,
-    equipment: async () => null,
+    sheet: async () => null,
+    guildMembers: async () => null,
+    item: async () => ({ level: null, iconUrl: null }),
   };
   return client;
 }
