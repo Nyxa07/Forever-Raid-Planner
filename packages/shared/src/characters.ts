@@ -112,10 +112,6 @@ export const specializationSchema = z.object({
 });
 export type Specialization = z.infer<typeof specializationSchema>;
 
-/** Arbre principal de la spécialisation active ; null sans aucun point de talent. */
-export const mainTree = (specializations: Specialization[]) =>
-  specializations.find((s) => s.isActive)?.trees[0] ?? null;
-
 export const professionSchema = z.object({
   name: z.string(),
   level: z.number().int(),
