@@ -1,6 +1,13 @@
-import type { GuildMember, OwnCharacter, OwnGuild } from '@frp/shared';
-import { describe, expect, it } from 'vitest';
-import { raidGuildsOf, rankChoices, ranksOf, searchMembers } from './guilds.ts';
+import type { Guild, GuildMember, OwnCharacter, OwnGuild } from '@frp/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  guildToOpen,
+  raidGuildsOf,
+  rankChoices,
+  ranksOf,
+  rememberGuild,
+  searchMembers,
+} from './guilds.ts';
 
 describe('guildes proposées pour un raid', () => {
   const guild = (id: number, canCreateRaids = true): OwnGuild => ({
@@ -66,4 +73,23 @@ it('cherche dans le nom, la classe, la spécialisation et les métiers, sans les
   expect(found('forge')).toEqual(['Borin']);
   expect(found('voleur')).toEqual(['Anatole']);
   expect(found('forge sacré')).toEqual([]);
+});
+
+describe('guilde ouverte par défaut', () => {
+  const guild = (id: number): Guild => ({ id, name: `Guilde ${id}` });
+  const [a, b, left] = [guild(5), guild(9), guild(7)];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("est la dernière consultée sur l'appareil, tant que le joueur en est membre", () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+    });
+    expect(guildToOpen([a, b])).toBe(a);
+    rememberGuild(b);
+    expect(guildToOpen([a, b])).toBe(b);
+    rememberGuild(left);
+    expect(guildToOpen([a, b])).toBe(a);
+  });
 });
