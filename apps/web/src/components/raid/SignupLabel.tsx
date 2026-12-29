@@ -30,19 +30,19 @@ function details({ playerName, character, spec }: Signup): string {
 export function SignupLabel({ signup, showRole }: { signup: Signup; showRole?: boolean }) {
   const { spec, role, attendance, comment } = signup;
   return (
-    <div className="flex min-w-0 items-start gap-2">
+    <span className="flex min-w-0 items-start gap-2">
       <span className={`shrink-0 ${showRole ? 'mt-1' : 'mt-0.5'}`}>
         {showRole ? <RoleIcon role={role} /> : <SpecIcon spec={spec} />}
       </span>
-      <div className="min-w-0 wrap-anywhere">
-        <p className="flex flex-wrap items-center gap-x-2">
+      <span className="min-w-0 wrap-anywhere">
+        <span className="flex flex-wrap items-center gap-x-2">
           <CharacterName signup={signup} />
           {attendance !== 'present' && <AttendanceBadge attendance={attendance} />}
-        </p>
-        <p className="text-xs text-muted">{details(signup)}</p>
-        {comment && <p className="mt-0.5 text-xs italic">« {comment} »</p>}
-      </div>
-    </div>
+        </span>
+        <span className="block text-xs text-muted">{details(signup)}</span>
+        {comment && <span className="mt-0.5 block text-xs italic">« {comment} »</span>}
+      </span>
+    </span>
   );
 }
 

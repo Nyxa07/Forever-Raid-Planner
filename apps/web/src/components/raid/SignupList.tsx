@@ -8,7 +8,8 @@ import {
 } from '@frp/shared';
 import { useState } from 'react';
 import { CharacterPanel } from '../character/CharacterPanel.tsx';
-import { Button, Card } from '../ui.tsx';
+import { CharacterRow } from '../character/CharacterRow.tsx';
+import { Card } from '../ui.tsx';
 import { RoleLabel } from './RoleIcon.tsx';
 import { SignupLabel } from './SignupLabel.tsx';
 
@@ -67,21 +68,24 @@ function RoleCard({
         </h3>
         <p className="text-xs text-muted">{counts.filter(Boolean).join(' · ')}</p>
       </div>
-      <ul className="space-y-3">
+      <ul className="space-y-1.5">
         {[...present, ...maybe, ...absent].map((signup) => {
           const { id, character, sheetVisible } = signup;
           return (
-            <li key={id} className="flex items-start justify-between gap-2">
-              <SignupLabel signup={signup} />
-              {character && sheetVisible && (
-                <Button
-                  variant="secondary"
-                  className="shrink-0 px-2.5 text-xs aria-[current=true]:border-accent"
-                  aria-current={character.id === openedId}
-                  onClick={() => onOpen(character)}
+            <li key={id}>
+              {character && sheetVisible ? (
+                <CharacterRow
+                  compact
+                  isOpen={character.id === openedId}
+                  onOpen={() => onOpen(character)}
                 >
-                  Fiche
-                </Button>
+                  <SignupLabel signup={signup} />
+                </CharacterRow>
+              ) : (
+                // Même retrait qu'une ligne cliquable, sans son contour.
+                <div className="border border-transparent px-2.5 py-1.5">
+                  <SignupLabel signup={signup} />
+                </div>
               )}
             </li>
           );
