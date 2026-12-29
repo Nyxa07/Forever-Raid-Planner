@@ -8,9 +8,9 @@ import { GuildDiscord } from '../components/guild/GuildDiscord.tsx';
 import { GuildMembers } from '../components/guild/GuildMembers.tsx';
 import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
 import { Redirect } from '../components/Redirect.tsx';
+import { RefreshLink } from '../components/RefreshLink.tsx';
 import { type Tab, Tabs } from '../components/Tabs.tsx';
 import { buttonClass, LoadState, Notice, PageTitle } from '../components/ui.tsx';
-import { loginUrl } from '../lib/api.ts';
 import { guildsQuery, guildToOpen, rememberGuild } from '../lib/guilds.ts';
 
 export function GuildPage() {
@@ -98,9 +98,7 @@ function NoGuild() {
           Aucun de tes personnages n'est dans une guilde. Si tu viens d'en rejoindre une, déconnecte
           ton personnage en jeu, puis actualise.
         </p>
-        <a href={loginUrl('/guilde')} className={buttonClass('secondary')}>
-          Actualiser depuis Battle.net
-        </a>
+        <RefreshLink returnTo="/guilde" />
       </Notice>
     </>
   );
@@ -121,9 +119,7 @@ function UnknownGuild() {
           <Link to="/guilde" className={buttonClass('secondary')}>
             Voir ma guilde
           </Link>
-          <a href={loginUrl(pathname)} className={buttonClass('secondary')}>
-            Actualiser depuis Battle.net
-          </a>
+          <RefreshLink returnTo={pathname} />
         </div>
       </Notice>
     </>

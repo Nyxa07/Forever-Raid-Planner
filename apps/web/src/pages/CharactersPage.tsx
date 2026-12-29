@@ -5,9 +5,9 @@ import { useLocation } from 'react-router';
 import { CharacterPanel } from '../components/character/CharacterPanel.tsx';
 import { CharacterRow } from '../components/character/CharacterRow.tsx';
 import { PlayerActivity } from '../components/character/PlayerActivity.tsx';
+import { RefreshLink } from '../components/RefreshLink.tsx';
 import { type Tab, Tabs } from '../components/Tabs.tsx';
-import { buttonClass, ClassName, Notice, PageTitle } from '../components/ui.tsx';
-import { loginUrl } from '../lib/api.ts';
+import { ClassName, Notice, PageTitle } from '../components/ui.tsx';
 import { charactersQuery } from '../lib/characters.ts';
 
 const FACTIONS = { ALLIANCE: 'Alliance', HORDE: 'Horde', NEUTRAL: 'Neutre' };
@@ -21,15 +21,7 @@ export function CharactersPage() {
   const { pathname } = useLocation();
   return (
     <>
-      <PageTitle
-        action={
-          <a href={loginUrl(pathname)} className={buttonClass('secondary')}>
-            Actualiser depuis Battle.net
-          </a>
-        }
-      >
-        Mes personnages
-      </PageTitle>
+      <PageTitle action={<RefreshLink returnTo={pathname} />}>Mes personnages</PageTitle>
       <Tabs label="Rubriques de mes personnages" page="/personnages" tabs={TABS} />
     </>
   );
