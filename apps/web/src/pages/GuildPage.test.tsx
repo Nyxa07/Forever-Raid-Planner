@@ -19,11 +19,16 @@ const guild = (id: number, name: string, member: string): GuildDetail => ({
 const veilleurs = guild(5, 'Veilleurs', 'Aldric');
 const rivaux = guild(9, 'Rivaux', 'Ysaline');
 
-/** Page à cette adresse, telle que la voit le joueur de ces guildes. */
-function show(address: string, guilds: GuildDetail[], activity?: GuildActivity): string {
+/** Page à cette adresse, telle que la voit le joueur de ces guildes, activité lue à cette heure. */
+function show(
+  address: string,
+  guilds: GuildDetail[],
+  activity?: GuildActivity,
+  readAt = '2026-12-28T11:00:00Z',
+): string {
   const client = new QueryClient();
   client.setQueryData(guildsQuery.queryKey, guilds);
-  client.setQueryData(guildActivityQuery(5).queryKey, activity);
+  client.setQueryData(guildActivityQuery(5).queryKey, activity, { updatedAt: Date.parse(readAt) });
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[address]}>
@@ -95,8 +100,8 @@ describe('activité', () => {
   };
   const member = { ...veilleurs, canConfigure: false };
   /** Le texte de l'onglet, sans balises et avec des espaces ordinaires. */
-  const text = (activity: GuildActivity) =>
-    show('/guilde/5/activite', [member], activity)
+  const text = (activity: GuildActivity, readAt?: string) =>
+    show('/guilde/5/activite', [member], activity, readAt)
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ');
 
@@ -115,6 +120,12 @@ describe('activité', () => {
     // Sans l'année, on lirait un jour à venir.
     const back = { ...activity, core: { since: '2025-12-31', members: [] } };
     expect(text(back)).toContain('depuis le 31 décembre 2025.');
+  });
+
+  it("écrit l'année du noyau dès le 1er janvier à Paris, même si la semaine a commencé avant", () => {
+    const newYear = { ...activity, weeks: [week('2026-12-30', 1), ...activity.weeks] };
+    expect(text(newYear, '2026-12-31T22:59:00Z')).toContain('depuis le 14 octobre.');
+    expect(text(newYear, '2026-12-31T23:00:00Z')).toContain('depuis le 14 octobre 2026.');
   });
 
   it('ne nomme chaque rôle qu’une fois aux lecteurs d’écran', () => {

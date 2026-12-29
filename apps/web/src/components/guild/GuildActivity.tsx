@@ -4,6 +4,7 @@ import {
   CORE_WEEKS,
   type Guild,
   instanceName,
+  parisDay,
 } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { guildActivityQuery, percentLabel, raidsLabel, weekRows } from '../../lib/activity.ts';
@@ -17,6 +18,7 @@ export function GuildActivity({ guild }: { guild: Guild }) {
   const query = useQuery(guildActivityQuery(guild.id));
   if (!query.data) return <LoadState query={query} />;
   const { weeks, raids, raidWeeks, fill, shortages, core } = query.data;
+  const today = parisDay(new Date(query.dataUpdatedAt).toISOString());
   if (weeks.every((week) => week.planned === 0)) {
     return (
       <Notice>
@@ -41,7 +43,7 @@ export function GuildActivity({ guild }: { guild: Guild }) {
           <div className="space-y-4">
             <Fill fill={fill} />
             <Shortages shortages={shortages} raids={raids} />
-            <Core core={core} raidWeeks={raidWeeks} weeks={weeks} />
+            <Core core={core} raidWeeks={raidWeeks} today={today} />
           </div>
         )}
       </div>
@@ -104,10 +106,13 @@ function Shortages({ shortages, raids }: Pick<Activity, 'shortages' | 'raids'>) 
   );
 }
 
-function Core({ core, raidWeeks, weeks }: Pick<Activity, 'core' | 'raidWeeks' | 'weeks'>) {
+function Core({
+  core,
+  raidWeeks,
+  today,
+}: Pick<Activity, 'core' | 'raidWeeks'> & { today: string }) {
   const { counted, needed } = CORE_WEEKS;
-  const thisWeek = weeks[0]?.start ?? '';
-  const since = core ? `, depuis le ${formatDate(core.since, thisWeek)}` : '';
+  const since = core ? `, depuis le ${formatDate(core.since, today)}` : '';
   return (
     <ActivityCard
       title="Noyau régulier"
