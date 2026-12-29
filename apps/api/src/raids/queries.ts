@@ -1,6 +1,5 @@
 import {
   fromParisInput,
-  parisDay,
   type RaidDetail,
   type RaidSummary,
   type Roster,
@@ -76,7 +75,7 @@ function toSummaries(db: DbOrTx, list: RaidAccess[], now: Date): RaidSummary[] {
  */
 export function listRaids(db: DbOrTx, userId: number, now: Date): RaidSummary[] {
   const { query, isManager, isGuildmate } = raidsSeenBy(db, userId);
-  const week = raidWeekStart(parisDay(now.toISOString()));
+  const week = raidWeekStart(now.toISOString());
   const weekStartsAt = new Date(fromParisInput(`${week}T00:00`));
   const list = query
     .where(
