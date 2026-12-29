@@ -1,4 +1,4 @@
-import { parisDay, raidWeekStart } from '@frp/shared';
+import { raidWeekStart } from '@frp/shared';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, notExists, or } from 'drizzle-orm';
 import type { DbOrTx } from '../db/index.ts';
 import {
@@ -132,9 +132,6 @@ export type HeldRaid = Run & { players: RunPlayer[] };
 type Run = typeof raidRuns.$inferSelect;
 type RunPlayer = typeof raidRunPlayers.$inferSelect;
 
-/** Le mercredi qui ouvre la semaine de cette date. */
-export const weekOf = (date: Date) => raidWeekStart(parisDay(date.toISOString()));
-
 /** La copie prise à la date actuelle du raid. Décalé après son heure, il en a d'autres, à ignorer. */
 const isCurrentRun = and(eq(raidRuns.raidId, raids.id), eq(raidRuns.startsAt, raids.startsAt));
 
@@ -185,7 +182,7 @@ export function guildHistory(tx: DbOrTx, guildId: number, since: Date, now: Date
  */
 export function lastRaidWeeks(tx: DbOrTx, guildId: number, count: number, now: Date) {
   const { held } = listPastRaids(tx, now, { guildId });
-  return [...Map.groupBy(held, (run) => weekOf(run.startsAt))]
+  return [...Map.groupBy(held, (run) => raidWeekStart(run.startsAt.toISOString()))]
     .toReversed()
     .slice(0, count)
     .map(([start, runs]) => ({ start, held: withPlayers(tx, runs) }));

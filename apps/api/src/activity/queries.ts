@@ -6,6 +6,7 @@ import {
   type GuildActivity,
   type PlayerActivity,
   type Role,
+  raidWeekStart,
   SPECS,
 } from '@frp/shared';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -15,13 +16,7 @@ import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, users } from '../db/schema.ts';
 import { notFound } from '../errors.ts';
 import { guildRightsOf } from '../guilds/rights.ts';
-import {
-  guildHistory,
-  type HeldRaid,
-  lastRaidWeeks,
-  playerHistory,
-  weekOf,
-} from '../raids/history.ts';
+import { guildHistory, type HeldRaid, lastRaidWeeks, playerHistory } from '../raids/history.ts';
 import { RAID_RULES, rulesFor } from '../raids/rules.ts';
 
 type Player = HeldRaid['players'][number];
@@ -31,8 +26,10 @@ type RaidWeek = ReturnType<typeof lastRaidWeeks>[number];
 const isPresent = ({ attendance }: Player) => attendance === 'present';
 
 /** Début des semaines du bilan, de celle en cours à la plus ancienne. */
-const weeksUntil = (now: Date) =>
-  Array.from({ length: ACTIVITY_WEEKS }, (_, index) => addDays(weekOf(now), -7 * index));
+function weeksUntil(now: Date): string[] {
+  const current = raidWeekStart(now.toISOString());
+  return Array.from({ length: ACTIVITY_WEEKS }, (_, index) => addDays(current, -7 * index));
+}
 
 const periodStart = (now: Date) => new Date(fromParisInput(`${weeksUntil(now).at(-1)}T00:00`));
 
@@ -95,8 +92,10 @@ export function getGuildActivity(
     if (!guildRightsOf(tx, userId).has(guildId)) throw notFound('Guilde');
     const { held, cancelled } = guildHistory(tx, guildId, periodStart(now), now);
     const runs = held.map((run) => ({ ...run, present: run.players.filter(isPresent) }));
-    const byWeek = Map.groupBy(runs, (run) => weekOf(run.startsAt));
-    const cancelledByWeek = Map.groupBy(cancelled, (raid) => weekOf(raid.startsAt));
+    const byWeek = Map.groupBy(runs, (run) => raidWeekStart(run.startsAt.toISOString()));
+    const cancelledByWeek = Map.groupBy(cancelled, (raid) =>
+      raidWeekStart(raid.startsAt.toISOString()),
+    );
     const coreWeeks = lastRaidWeeks(tx, guildId, CORE_WEEKS.counted, now);
     return {
       weeks: weeksUntil(now).map((start) => {
