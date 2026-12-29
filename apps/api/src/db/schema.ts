@@ -53,6 +53,16 @@ export const guildSettings = sqliteTable('guild_settings', {
   settingsRank: integer('settings_rank').notNull(),
 });
 
+/**
+ * Webhook du channel Discord où une guilde publie ses raids. Son jeton est secret, donc à part de
+ * `guildSettings`, que tous les membres lisent.
+ */
+export const guildWebhooks = sqliteTable('guild_webhooks', {
+  guildId: integer('guild_id').primaryKey(),
+  webhookId: text('webhook_id').notNull(),
+  token: text('token').notNull(),
+});
+
 /** Données Blizzard : rafraîchies ou supprimées avant 30 jours (conditions d'utilisation de l'API). */
 export const characters = sqliteTable(
   'characters',
@@ -133,6 +143,9 @@ export const raids = sqliteTable('raids', {
   status: text('status').$type<RaidStatus>().notNull().default('open'),
   rosterPublished: integer('roster_published', { mode: 'boolean' }).notNull().default(false),
   rosterVersion: integer('roster_version').notNull().default(0),
+  /** Dernier message publié sur Discord, et par quel webhook : il ne compte que pour celui-là. */
+  discordPostedAt: timestamp('discord_posted_at'),
+  discordPostedTo: text('discord_posted_to'),
   createdAt: timestamp('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 });
 

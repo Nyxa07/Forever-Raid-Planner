@@ -3,6 +3,7 @@ import type { BlizzardClient } from './blizzard/client.ts';
 import type { Config } from './config.ts';
 import { backupDb, backupDirOf, purgeBackups } from './db/backup.ts';
 import type { Db } from './db/index.ts';
+import { createDiscordClient } from './discord.ts';
 import { runMaintenance } from './maintenance.ts';
 import { fetchItemLevels } from './wowsims.ts';
 
@@ -19,7 +20,7 @@ export async function serve(
   extend?: (app: App) => void,
 ) {
   const app = await buildApp(
-    { db, blizzard, config, now: () => new Date() },
+    { db, blizzard, discord: createDiscordClient(), config, now: () => new Date() },
     {
       level: 'info',
       serializers: {

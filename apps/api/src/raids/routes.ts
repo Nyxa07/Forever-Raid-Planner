@@ -1,4 +1,5 @@
 import {
+  discordPostInputSchema,
   publicationInputSchema,
   raidDetailSchema,
   raidInputSchema,
@@ -13,6 +14,7 @@ import { z } from 'zod';
 import type { App, Deps } from '../app.ts';
 import { currentUser } from '../auth/routes.ts';
 import { AppError } from '../errors.ts';
+import { announceRaid } from './announce.ts';
 import {
   addManager,
   createRaid,
@@ -30,7 +32,8 @@ import { getRaid, listRaids } from './queries.ts';
 const raidParams = z.object({ id: z.string() });
 const managerParams = raidParams.extend({ userId: z.coerce.number().int() });
 
-export function raidRoutes(app: App, { db, now }: Deps) {
+export function raidRoutes(app: App, deps: Deps) {
+  const { db, now } = deps;
   const detail = (req: FastifyRequest, raidId: string) =>
     getRaid(db, raidId, currentUser(req).id, now());
   const response = { 200: raidDetailSchema };
@@ -112,6 +115,18 @@ export function raidRoutes(app: App, { db, now }: Deps) {
     { schema: { params: raidParams, body: publicationInputSchema, response } },
     async (req) => {
       publishRoster(db, req.params.id, currentUser(req).id, req.body.published, now());
+      return detail(req, req.params.id);
+    },
+  );
+
+  app.post(
+    '/api/raids/:id/discord',
+    {
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: { params: raidParams, body: discordPostInputSchema, response },
+    },
+    async (req) => {
+      await announceRaid(deps, req.params.id, currentUser(req).id, req.body.postedAt);
       return detail(req, req.params.id);
     },
   );

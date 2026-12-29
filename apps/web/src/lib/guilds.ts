@@ -27,12 +27,13 @@ export function guildToOpen<G extends Guild>(guilds: G[]): G | undefined {
   return guilds.find(({ id }) => String(id) === last) ?? guilds[0];
 }
 
-/** Change les réglages d'une guilde, puis relit tout ce que les droits de l'utilisateur décident. */
-export function useSaveSettings(guildId: number) {
+/** Change une guilde, puis relit tout ce qui dépend de ses réglages. */
+function useGuildMutation<Result, Variables = void>(
+  mutationFn: (variables: Variables) => Promise<Result>,
+) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (settings: GuildSettings) =>
-      api<GuildSettings>(`/guilds/${guildId}/settings`, 'PUT', settings),
+    mutationFn,
     onSuccess: () =>
       Promise.all(
         // Même hors de l'écran : le formulaire d'un raid prend ses choix dans le cache, à l'ouverture.
@@ -42,6 +43,17 @@ export function useSaveSettings(guildId: number) {
       ),
   });
 }
+
+export const useSaveSettings = (guildId: number) =>
+  useGuildMutation((settings: GuildSettings) =>
+    api<GuildSettings>(`/guilds/${guildId}/settings`, 'PUT', settings),
+  );
+
+export const useLinkDiscord = (guildId: number) =>
+  useGuildMutation((url: string) => api<void>(`/guilds/${guildId}/discord`, 'PUT', { url }));
+
+export const useUnlinkDiscord = (guildId: number) =>
+  useGuildMutation(() => api<void>(`/guilds/${guildId}/discord`, 'DELETE'));
 
 /** Guildes des personnages, sans doublon et dans leur ordre : celle du plus haut niveau d'abord. */
 function guildsOf(characters: OwnCharacter[]): OwnGuild[] {

@@ -4,6 +4,7 @@ import { raidApi, useRaidMutation } from '../../lib/raids.ts';
 import { ConfirmButton } from '../ConfirmButton.tsx';
 import { CopyButton } from '../CopyButton.tsx';
 import { Button, buttonClass, Notice } from '../ui.tsx';
+import { AnnounceOnDiscord } from './AnnounceOnDiscord.tsx';
 
 export function ManagerActions({ raid }: { raid: RaidDetail }) {
   const page = `/raids/${raid.id}`;
@@ -57,6 +58,7 @@ export function ManagerActions({ raid }: { raid: RaidDetail }) {
         )}
       </div>
       {update.isError && <Notice tone="error">{update.error.message}</Notice>}
+      <AnnounceOnDiscord raid={raid} />
     </section>
   );
 }

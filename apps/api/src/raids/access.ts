@@ -4,6 +4,7 @@ import type { DbOrTx } from '../db/index.ts';
 import { characters, raidManagers, raids, signups } from '../db/schema.ts';
 import { AppError, forbidden, notFound } from '../errors.ts';
 import { guildRightsOf } from '../guilds/rights.ts';
+import { webhookOf } from '../guilds/webhook.ts';
 
 export type RaidRow = typeof raids.$inferSelect;
 export type RaidAccess = ReturnType<typeof findRaid>;
@@ -71,6 +72,17 @@ export function findOwnedRaid(db: DbOrTx, raidId: string, userId: number): RaidR
 export function canTakeOver(db: DbOrTx, { raid, isOwner }: RaidAccess, userId: number): boolean {
   if (isOwner || raid.guildId === null) return false;
   return guildRightsOf(db, userId).get(raid.guildId)?.canConfigure ?? false;
+}
+
+/**
+ * Où l'utilisateur peut publier le raid sur Discord, et quand il y a été publié pour la dernière fois ;
+ * null sinon. Gérer le raid ne suffit pas : qui a quitté la guilde n'écrit plus sur son Discord.
+ */
+export function findChannel(db: DbOrTx, { raid, isManager, isGuildmate }: RaidAccess) {
+  if (raid.guildId === null || !isManager || !isGuildmate) return null;
+  const webhook = webhookOf(db, raid.guildId);
+  if (!webhook) return null;
+  return { webhook, postedAt: raid.discordPostedTo === webhook.id ? raid.discordPostedAt : null };
 }
 
 /** Vrai si le personnage est inscrit à un raid que l'utilisateur gère. */

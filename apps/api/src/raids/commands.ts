@@ -107,7 +107,7 @@ export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPa
   });
 }
 
-function requireOpenSignups(raid: RaidRow, now: Date) {
+export function requireOpenSignups(raid: RaidRow, now: Date) {
   if (!signupsOpen(raid, now)) {
     throw conflict('signups_closed', 'Les inscriptions de ce raid sont closes');
   }

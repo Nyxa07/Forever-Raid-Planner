@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { generatePath, Link, useLocation, useNavigate, useParams } from 'react-router';
 import { inputClass } from '../components/form.tsx';
 import { GuildActivity } from '../components/guild/GuildActivity.tsx';
+import { GuildDiscord } from '../components/guild/GuildDiscord.tsx';
 import { GuildMembers } from '../components/guild/GuildMembers.tsx';
 import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
 import { Redirect } from '../components/Redirect.tsx';
@@ -40,7 +41,12 @@ export function GuildPage() {
     tabs.push({
       path: 'reglages',
       label: 'Réglages',
-      content: <GuildSettingsForm guild={guild} />,
+      content: (
+        <div className="space-y-4">
+          <GuildSettingsForm guild={guild} />
+          <GuildDiscord guild={guild} />
+        </div>
+      ),
     });
   }
   return (

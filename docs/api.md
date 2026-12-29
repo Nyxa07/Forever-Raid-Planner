@@ -16,6 +16,8 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `GET /api/characters/:id/sheet`          | voir « Fiches »           | → `CharacterSheet`                           |
 | `GET /api/guilds`                        | connecté                  | → `GuildDetail[]`, les siennes               |
 | `PUT /api/guilds/:id/settings`           | voir « Droits de guilde » | `GuildSettings` → `GuildSettings`            |
+| `PUT /api/guilds/:id/discord`            | voir « Discord »          | `{ url }` → 204                              |
+| `DELETE /api/guilds/:id/discord`         | voir « Discord »          | → 204                                        |
 | `GET /api/guilds/:id/activity`           | membre de la guilde       | → `GuildActivity`                            |
 | `GET /api/raids`                         | connecté                  | → `RaidSummary[]`                            |
 | `POST /api/raids`                        | connecté                  | `RaidInput` → 201 `RaidDetail`               |
@@ -26,6 +28,7 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `PUT /api/raids/:id/roster`              | gestionnaire              | `RosterInput` → `RaidDetail`                 |
 | `GET /api/raids/:id/roster/proposal`     | gestionnaire              | → `RosterProposal`, sans rien enregistrer    |
 | `PUT /api/raids/:id/publication`         | gestionnaire              | `{ published }` → `RaidDetail`               |
+| `POST /api/raids/:id/discord`            | gestionnaire              | `{ postedAt }` → `RaidDetail`                |
 | `PUT /api/raids/:id/owner`               | voir « Droits de guilde » | → `RaidDetail`, dont on devient propriétaire |
 | `PUT /api/raids/:id/managers/:userId`    | propriétaire              | → `RaidDetail`                               |
 | `DELETE /api/raids/:id/managers/:userId` | propriétaire, ou soi-même | → `RaidDetail`, ou 204 si l'accès est perdu  |
@@ -102,6 +105,22 @@ remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
+
+**Discord.** Une guilde se relie à un channel par l'adresse d'un webhook, que donnent et retirent ceux qui
+peuvent la configurer (403 ou 404 sinon, comme pour ses réglages). Une adresse que Discord ne connaît pas
+donne 400 `unknown_webhook`. Elle suffit pour publier dans le channel : c'est un secret, que l'API ne rend
+jamais et n'écrit pas dans ses journaux. `hasDiscord` dit seulement s'il y en a une.
+
+`POST discord` publie un raid réservé à cette guilde : une annonce la première fois, un rappel ensuite, avec
+la date, les présents par rôle et le lien. Le message ne notifie personne, même si le titre contient une
+mention. Les inscriptions doivent être ouvertes (409 `signups_closed`), et la guilde reliée à un webhook qui
+existe encore (409 `no_webhook`). `postedAt` est la date du dernier message lue dans `discord` : si un autre
+est parti depuis, ou est en train de partir, 409 `stale_discord`. Discord en panne donne 502
+`discord_unavailable` ; un refus que réessayer ne changera pas, comme celui d'un forum, 502
+`discord_refused`. Rien n'est alors noté comme publié. Un gestionnaire sorti de la guilde garde son raid,
+mais ne publie plus sur son Discord (403 `forbidden`). `discord` vaut null pour qui ne peut pas publier, ou
+sans webhook. Le dernier message ne compte que pour le webhook qui l'a publié : après un changement de
+channel ou de guilde, le raid est de nouveau à annoncer.
 
 **Historique.** Il sert aux bilans d'activité ; aucune route ne le donne tel quel. La base garde deux ans
 chaque changement de réponse ou de spécialisation, retraits compris (`signup_log`), et chaque changement de

@@ -14,6 +14,7 @@ const guild = (id: number, name: string, member: string): GuildDetail => ({
   settings: { raidRank: 1, settingsRank: 1 },
   myRank: 1,
   canConfigure: true,
+  hasDiscord: false,
   syncing: false,
 });
 const veilleurs = guild(5, 'Veilleurs', 'Aldric');
@@ -75,6 +76,15 @@ describe('onglets', () => {
     const settings = show('/guilde/5/reglages', [veilleurs]);
     expect(settings).toContain('Qui peut créer un raid');
     expect(settings).not.toContain('Chercher un membre');
+  });
+
+  it('propose de relier un Discord, ou de ne plus le relier', () => {
+    const none = show('/guilde/5/reglages', [veilleurs]);
+    expect(none).toContain('Adresse du webhook');
+    expect(none).not.toContain('Ne plus relier Discord');
+    const linked = show('/guilde/5/reglages', [{ ...veilleurs, hasDiscord: true }]);
+    expect(linked).toContain('Relier un autre channel');
+    expect(linked).toContain('Ne plus relier Discord');
   });
 
   it("n'offre les réglages qu'à ceux qui peuvent configurer la guilde", () => {

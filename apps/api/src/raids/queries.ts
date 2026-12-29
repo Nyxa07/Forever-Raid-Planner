@@ -23,6 +23,7 @@ import {
 } from '../db/schema.ts';
 import {
   canTakeOver,
+  findChannel,
   findRaid,
   type RaidAccess,
   type RaidRow,
@@ -92,6 +93,7 @@ export function listRaids(db: DbOrTx, userId: number, now: Date): RaidSummary[] 
 export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): RaidDetail {
   const access = findRaid(db, raidId, userId);
   const { raid, isOwner, isManager } = access;
+  const channel = findChannel(db, access);
   const [summary] = toSummaries(db, [access], now) as [RaidSummary];
   return {
     ...summary,
@@ -102,6 +104,7 @@ export function getRaid(db: DbOrTx, raidId: string, userId: number, now: Date): 
     canTakeOver: canTakeOver(db, access, userId),
     managers: listManagers(db, raid),
     signups: listSignups(db, access, userId),
+    discord: channel && { postedAt: channel.postedAt?.toISOString() ?? null },
     rosterPublished: raid.rosterPublished,
     roster:
       isManager || raid.rosterPublished

@@ -20,6 +20,7 @@ import type { BlizzardClient } from './blizzard/client.ts';
 import { characterRoutes } from './characters/routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
+import type { DiscordClient } from './discord.ts';
 import { AppError } from './errors.ts';
 import { guildRoutes } from './guilds/routes.ts';
 import { raidRoutes } from './raids/routes.ts';
@@ -28,6 +29,7 @@ import { raidRoutes } from './raids/routes.ts';
 export interface Deps {
   db: Db;
   blizzard: BlizzardClient;
+  discord: DiscordClient;
   config: Pick<Config, 'webUrl' | 'behindProxy'>;
   now: () => Date;
 }
