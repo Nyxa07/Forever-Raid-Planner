@@ -34,12 +34,12 @@ export function RoleIcon({ role }: { role: Role }) {
   );
 }
 
-/** Icône suivie du nom du rôle. */
-export function RoleLabel({ role }: { role: Role }) {
+/** Icône suivie du nom du rôle, ou d'un autre libellé. Un lecteur d'écran ne lit que le texte. */
+export function RoleLabel({ role, label = ROLE_LABELS[role] }: { role: Role; label?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <Shape role={role} />
-      {ROLE_LABELS[role]}
+      {label}
     </span>
   );
 }

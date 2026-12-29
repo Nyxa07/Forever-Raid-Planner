@@ -45,6 +45,8 @@ interface Traits {
   /** Classe d'un second personnage. */
   alt?: ClassName;
   guild: BlizzardGuild | null;
+  /** Guilde du second personnage, si ce n'est pas la même. */
+  altGuild?: BlizzardGuild;
   /** Rang de son personnage principal ; le second est simple membre. */
   rank: number;
   /** Ce que ce joueur permet d'essayer : il figure alors en tête de la page de connexion. */
@@ -85,7 +87,14 @@ const ROWS: PlayerRow[] = [
     'paladin-protection',
     { rank: 1, hint: 'officier : un raid publié, un complet, un annulé' },
   ],
-  ['Griffes', 'Oursonne', 'Clairbois', 'druide', 'druid-feral-tank', { alt: 'voleur' }],
+  [
+    'Griffes',
+    'Oursonne',
+    'Clairbois',
+    'druide',
+    'druid-feral-tank',
+    { alt: 'voleur', altGuild: OTHER_GUILD, hint: 'un personnage dans chacune des deux guildes' },
+  ],
   ['Muraille', 'Hadrien', 'Grandmur', 'guerrier', 'warrior-protection'],
   ['Bouclier', 'Éadric', 'Boisdefer', 'paladin', 'paladin-protection', { attendance: 'maybe' }],
   [
@@ -217,7 +226,7 @@ function character(
 const MEMBER_RANK = 3;
 
 export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits], i) => {
-  const { alt, guild, ...rest }: Traits = {
+  const { alt, guild, altGuild, ...rest }: Traits = {
     attendance: 'present',
     comment: '',
     guild: GUILD,
@@ -226,7 +235,7 @@ export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits
     ...traits,
   };
   const main = character(-1 - i, name, surname, className, 60, guild);
-  const second = alt && character(-1001 - i, name, 'Second', alt, 20 + (i % 40), guild);
+  const second = alt && character(-1001 - i, name, 'Second', alt, 20 + (i % 40), altGuild ?? guild);
   return {
     ...rest,
     /** Identifiant de compte, qui sert aussi de code de connexion et de jeton. */

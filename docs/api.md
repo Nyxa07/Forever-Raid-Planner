@@ -120,18 +120,22 @@ présents : l'app ne sait pas qui est venu.
 
 L'activité d'une guilde est visible par tous ses membres actuels, quel que soit leur rang ; pour les autres,
 404 `not_found`. Un raid compte pour la guilde à laquelle il était réservé à son heure, un raid ouvert pour
-aucune. `average` est la moyenne, raid par raid, des inscrits présents rapportés à la taille du raid ;
-elle dépasse 1 quand ils sont plus nombreux que les places. `shortages` compte les raids qui avaient moins
-de tanks, ou de soigneurs, que le minimum de `raids/rules.ts`. `core` nomme les membres actuels inscrits
-présents au moins 3 des 4 dernières semaines où la guilde a eu un raid non annulé ; null s'il y en a moins de
-4 dans la période. C'est le seul détail par joueur : ni désistement, ni absence, ni taux, ni classement.
+aucune. `raids` compte ceux qui n'ont pas été annulés, et `raidWeeks` les semaines qui en ont eu un ; la suite
+ne porte que sur eux. `average` est la moyenne, raid par raid, des inscrits présents rapportés à la taille du
+raid ; elle dépasse 1 quand ils sont plus nombreux que les places. `shortages` compte les raids qui avaient
+moins de tanks, ou de soigneurs, que le minimum de `raids/rules.ts`. `core` nomme les membres actuels inscrits
+présents au moins 3 des 4 dernières de ces semaines ; null si `raidWeeks` est inférieur à 4. C'est le seul
+détail par joueur : ni désistement, ni absence, ni taux, ni classement.
 
 L'activité d'un joueur n'est donnée qu'à lui, pas à ses officiers. Elle compte les raids non annulés où il
 était inscrit présent, toutes guildes et raids ouverts compris. Un personnage effacé reste compté, sous sa
 classe. `placed` ne porte que sur les raids dont les groupes étaient publiés à leur heure : le joueur
 découvrirait sinon un brouillon. `lateWithdrawals` compte les raids où il était inscrit présent à un moment
-des 24 heures d'avant, et absent ou retiré à l'heure dite. Les raids antérieurs à l'historique sont copiés
-dans leur état du moment, et leurs désistements sont inconnus.
+des 24 heures d'avant, et absent ou retiré à l'heure dite. Un raid passé à sa date actuelle moins de 24
+heures avant elle n'en donne aucun : la nouvelle date ne va pas forcément au joueur, ou il avait prévenu à
+temps pour l'ancienne. Créer un raid aussi tard, ou changer alors son statut ou sa publication, n'est pas le
+décaler. Les raids antérieurs à l'historique sont copiés dans leur état du moment, et leurs désistements sont
+inconnus.
 
 **Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à
 son joueur, aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres,

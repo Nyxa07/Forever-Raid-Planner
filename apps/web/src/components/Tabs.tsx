@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Navigate, NavLink, useLocation, useParams } from 'react-router';
+import { NavLink, useParams } from 'react-router';
+import { Redirect } from './Redirect.tsx';
 
 export interface Tab {
   /** Suite de l'adresse de la page ; vide pour le premier onglet, qui a la même. */
@@ -24,10 +25,8 @@ export function Tabs({
   tabs: Tab[];
 }) {
   const { tab = '' } = useParams();
-  // Gardé en changeant d'adresse : `Layout` y lit les échecs de connexion.
-  const { search } = useLocation();
   const current = tabs.find(({ path }) => path === tab);
-  if (!current) return <Navigate to={{ pathname: page, search }} replace />;
+  if (!current) return <Redirect to={page} />;
   return (
     <>
       {tabs.length > 1 && (

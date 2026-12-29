@@ -1,11 +1,12 @@
 import type { Guild } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { generatePath, Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { generatePath, Link, useLocation, useNavigate, useParams } from 'react-router';
 import { inputClass } from '../components/form.tsx';
 import { GuildActivity } from '../components/guild/GuildActivity.tsx';
 import { GuildMembers } from '../components/guild/GuildMembers.tsx';
 import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
+import { Redirect } from '../components/Redirect.tsx';
 import { type Tab, Tabs } from '../components/Tabs.tsx';
 import { buttonClass, LoadState, Notice, PageTitle } from '../components/ui.tsx';
 import { loginUrl } from '../lib/api.ts';
@@ -13,8 +14,6 @@ import { guildsQuery, guildToOpen, rememberGuild } from '../lib/guilds.ts';
 
 export function GuildPage() {
   const { id } = useParams();
-  // Gardé en changeant d'adresse : `Layout` y lit les échecs de connexion.
-  const { search } = useLocation();
   const query = useQuery(guildsQuery);
   const guild = query.data?.find((guild) => String(guild.id) === id);
   useEffect(() => {
@@ -30,10 +29,7 @@ export function GuildPage() {
     );
   }
   if (query.data.length === 0) return <NoGuild />;
-  if (!id) {
-    const pathname = `/guilde/${guildToOpen(query.data)?.id}`;
-    return <Navigate to={{ pathname, search }} replace />;
-  }
+  if (!id) return <Redirect to={`/guilde/${guildToOpen(query.data)?.id}`} />;
   if (!guild) return <UnknownGuild />;
 
   const tabs: Tab[] = [

@@ -7,16 +7,20 @@ const count = z.number().int();
 export const guildActivitySchema = z.object({
   /** De la semaine en cours à la plus ancienne. `planned` comprend les annulés. */
   weeks: z.array(z.object({ start: z.iso.date(), planned: count, cancelled: count })),
+  /** Raids non annulés ; la suite ne porte que sur ceux-là. */
+  raids: count,
+  /** Semaines qui en ont eu au moins un. */
+  raidWeeks: count,
   /**
-   * Raids non annulés de chaque instance, la plus fréquente d'abord. `average` est la part moyenne des
-   * places prises par les inscrits présents : 1 pour un raid complet, plus s'il déborde.
+   * Raids de chaque instance, la plus fréquente d'abord. `average` est la part moyenne des places prises
+   * par les inscrits présents : 1 pour un raid complet, plus s'il déborde.
    */
   fill: z.array(z.object({ instance: z.enum(INSTANCE_IDS), raids: count, average: z.number() })),
-  /** Raids non annulés qui avaient moins de tanks, ou de soigneurs, que le minimum conseillé. */
+  /** Raids qui avaient moins de tanks, ou de soigneurs, que le minimum conseillé. */
   shortages: z.object({ tank: count, healer: count }),
   /**
-   * Noyau régulier, par ordre alphabétique ; null tant que `CORE_WEEKS.counted` semaines n'ont pas eu un
-   * raid non annulé. Rien ne dit qui en est loin : aucun chiffre par joueur ne sort d'ici.
+   * Noyau régulier, par ordre alphabétique ; null tant que `raidWeeks` n'atteint pas `CORE_WEEKS.counted`.
+   * Rien ne dit qui en est loin : aucun chiffre par joueur ne sort d'ici.
    */
   core: z.array(z.object({ userId: z.number().int(), name: z.string() })).nullable(),
 });
@@ -46,7 +50,7 @@ export const playerActivitySchema = z.object({
   placed: z.object({ raids: count, group: count, bench: count }),
   /**
    * Raids non annulés où il était inscrit présent dans les 24 heures d'avant, puis absent ou retiré à
-   * l'heure dite.
+   * l'heure dite. Aucun de ceux décalés dans ces 24 heures.
    */
   lateWithdrawals: count,
 });

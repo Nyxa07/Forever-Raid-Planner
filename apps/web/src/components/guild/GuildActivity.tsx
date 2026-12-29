@@ -9,13 +9,13 @@ import { useQuery } from '@tanstack/react-query';
 import { guildActivityQuery, percentLabel, raidsLabel, weekRows } from '../../lib/activity.ts';
 import { ActivityCard } from '../activity/ActivityCard.tsx';
 import { BarList, Legend } from '../activity/BarList.tsx';
-import { RoleIcon } from '../raid/RoleIcon.tsx';
+import { RoleLabel } from '../raid/RoleIcon.tsx';
 import { LoadState, Notice } from '../ui.tsx';
 
 export function GuildActivity({ guild }: { guild: Guild }) {
   const query = useQuery(guildActivityQuery(guild.id));
   if (!query.data) return <LoadState query={query} />;
-  const { weeks, fill, shortages, core } = query.data;
+  const { weeks, raids, raidWeeks, fill, shortages, core } = query.data;
   if (weeks.every((week) => week.planned === 0)) {
     return (
       <Notice>
@@ -32,21 +32,15 @@ export function GuildActivity({ guild }: { guild: Guild }) {
       </p>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Weeks weeks={weeks} />
-        {fill.length === 0 ? (
+        {raids === 0 ? (
           <Notice>
             Tous les raids de cette période ont été annulés : il n'y a rien d'autre à montrer.
           </Notice>
         ) : (
           <div className="space-y-4">
             <Fill fill={fill} />
-            <Shortages
-              shortages={shortages}
-              raids={fill.reduce((total, { raids }) => total + raids, 0)}
-            />
-            <Core
-              core={core}
-              raidWeeks={weeks.filter((week) => week.planned > week.cancelled).length}
-            />
+            <Shortages shortages={shortages} raids={raids} />
+            <Core core={core} raidWeeks={raidWeeks} />
           </div>
         )}
       </div>
@@ -86,7 +80,7 @@ function Fill({ fill }: Pick<Activity, 'fill'>) {
   );
 }
 
-function Shortages({ shortages, raids }: { shortages: Activity['shortages']; raids: number }) {
+function Shortages({ shortages, raids }: Pick<Activity, 'shortages' | 'raids'>) {
   const roles = [
     { id: 'tank', label: 'Tanks', short: shortages.tank },
     { id: 'healer', label: 'Soigneurs', short: shortages.healer },
@@ -100,11 +94,7 @@ function Shortages({ shortages, raids }: { shortages: Activity['shortages']; rai
         hasLimit
         bars={roles.map(({ id, label, short }) => ({
           id,
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <RoleIcon role={id} /> {label}
-            </span>
-          ),
+          label: <RoleLabel role={id} label={label} />,
           value: short === 0 ? 'Aucun raid' : `${raidsLabel(short)} sur ${raids}`,
           shares: [short / raids],
         }))}
@@ -113,7 +103,7 @@ function Shortages({ shortages, raids }: { shortages: Activity['shortages']; rai
   );
 }
 
-function Core({ core, raidWeeks }: { core: Activity['core']; raidWeeks: number }) {
+function Core({ core, raidWeeks }: Pick<Activity, 'core' | 'raidWeeks'>) {
   const { counted, needed } = CORE_WEEKS;
   return (
     <ActivityCard
