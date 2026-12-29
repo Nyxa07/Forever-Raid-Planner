@@ -9,4 +9,7 @@ data/
 *.log
 .DS_Store
 coverage/
+
+# Claude Code : fichiers propres à chaque machine
+.claude/worktrees/
 .claude/settings.local.json
