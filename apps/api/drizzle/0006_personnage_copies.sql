@@ -1,0 +1,1 @@
+ALTER TABLE `raid_run_players` ADD `character_id` integer REFERENCES characters(id) ON DELETE set null;

@@ -21,6 +21,7 @@ import {
   type RaidRow,
   signupsOpen,
 } from './access.ts';
+import { copyStartedRaids, logRaid, logSignup } from './history.ts';
 
 function requireFuture(startsAt: Date, now: Date) {
   if (hasStarted(startsAt, now)) throw badRequest('past_date', 'La date du raid est déjà passée');
@@ -73,6 +74,7 @@ export function createRaid(db: Db, ownerId: number, input: RaidInput, now: Date)
       .values({ ...input, id, ownerId, startsAt })
       .run();
     fitGroups(tx, id, input.raidSize);
+    logRaid(tx, id, now);
   });
   return id;
 }
@@ -91,10 +93,12 @@ export function updateRaid(db: Db, raidId: string, userId: number, patch: RaidPa
       }
       requireRaidRight(tx, userId, patch.guildId);
     }
+    copyStartedRaids(tx, now, raidId);
     tx.update(raids)
       .set({ ...patch, startsAt })
       .where(eq(raids.id, raidId))
       .run();
+    logRaid(tx, raidId, now);
     const raidSize = patch.raidSize ?? raid.raidSize;
     if (groupCount(raidSize) !== groupCount(raid.raidSize)) {
       fitGroups(tx, raidId, raidSize);
@@ -131,6 +135,7 @@ export function saveSignup(db: Db, raidId: string, userId: number, input: Signup
       .returning({ id: signups.id })
       .get();
     if (input.attendance === 'absent') freePlace(tx, raidId, id);
+    logSignup(tx, raidId, userId, now);
   });
 }
 
@@ -145,6 +150,7 @@ export function withdrawSignup(db: Db, raidId: string, userId: number, now: Date
     if (!mine) return;
     freePlace(tx, raidId, mine.id);
     tx.delete(signups).where(eq(signups.id, mine.id)).run();
+    logSignup(tx, raidId, userId, now);
   });
 }
 
@@ -161,7 +167,7 @@ function freePlace(tx: DbOrTx, raidId: string, signupId: number) {
 }
 
 /** Remplace toute la répartition, si personne ne l'a changée depuis `input.version`. */
-export function saveRoster(db: Db, raidId: string, userId: number, input: RosterInput) {
+export function saveRoster(db: Db, raidId: string, userId: number, input: RosterInput, now: Date) {
   db.transaction((tx) => {
     const raid = findManagedRaid(tx, raidId, userId);
     if (raid.rosterVersion !== input.version) {
@@ -183,6 +189,7 @@ export function saveRoster(db: Db, raidId: string, userId: number, input: Roster
       throw badRequest('invalid_roster', 'Un joueur est absent, désinscrit ou placé deux fois');
     }
 
+    copyStartedRaids(tx, now, raidId);
     const allSignups = tx
       .select({ id: signups.id })
       .from(signups)
@@ -209,10 +216,18 @@ export function saveRoster(db: Db, raidId: string, userId: number, input: Roster
   });
 }
 
-export function publishRoster(db: Db, raidId: string, userId: number, published: boolean) {
+export function publishRoster(
+  db: Db,
+  raidId: string,
+  userId: number,
+  published: boolean,
+  now: Date,
+) {
   db.transaction((tx) => {
     findManagedRaid(tx, raidId, userId);
+    copyStartedRaids(tx, now, raidId);
     tx.update(raids).set({ rosterPublished: published }).where(eq(raids.id, raidId)).run();
+    logRaid(tx, raidId, now);
   });
 }
 

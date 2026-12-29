@@ -82,7 +82,7 @@ function seedRaids(db: Db, members: Member[], now: Date) {
   }
 
   /** Répartit les présents rôle par rôle, un groupe après l'autre ; le surplus est remplaçant. */
-  function compose(raidId: string, ownerId: number, published: boolean) {
+  function compose(raidId: string, ownerId: number, published: boolean, at = now) {
     const { raidSize, signups, roster } = getRaid(db, raidId, ownerId, now);
     const ids = (attendance: Attendance) =>
       signups
@@ -96,8 +96,8 @@ function seedRaids(db: Db, members: Member[], now: Date) {
       signupIds: present.slice(0, raidSize).filter((_, i) => i % count === index),
     }));
     const bench = [...present.slice(raidSize), ...ids('maybe')];
-    saveRoster(db, raidId, ownerId, { groups, bench, version: roster?.version ?? 0 });
-    publishRoster(db, raidId, ownerId, published);
+    saveRoster(db, raidId, ownerId, { groups, bench, version: roster?.version ?? 0 }, at);
+    publishRoster(db, raidId, ownerId, published, at);
   }
 
   const asProfile: Answer = (member) => member.attendance;
@@ -128,7 +128,8 @@ function seedRaids(db: Db, members: Member[], now: Date) {
   } as const;
   compose(open(master, draft, unlessAbsent), master, false);
   const past = { title: 'Hyjal, première visite', startsAt: eveningAfter(now, -3) };
-  compose(open(master, past, asProfile, daysAfter(now, -10)), master, true);
+  const before = daysAfter(now, -10);
+  compose(open(master, past, asProfile, before), master, true, before);
 
   // Vus en simple membre : publié, complet, annulé.
   const small = { instance: 'barrow-deeps', raidSize: 10 } as const;

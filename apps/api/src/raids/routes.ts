@@ -96,7 +96,7 @@ export function raidRoutes(app: App, { db, now }: Deps) {
     '/api/raids/:id/roster',
     { schema: { params: raidParams, body: rosterInputSchema, response } },
     async (req) => {
-      saveRoster(db, req.params.id, currentUser(req).id, req.body);
+      saveRoster(db, req.params.id, currentUser(req).id, req.body, now());
       return detail(req, req.params.id);
     },
   );
@@ -111,7 +111,7 @@ export function raidRoutes(app: App, { db, now }: Deps) {
     '/api/raids/:id/publication',
     { schema: { params: raidParams, body: publicationInputSchema, response } },
     async (req) => {
-      publishRoster(db, req.params.id, currentUser(req).id, req.body.published);
+      publishRoster(db, req.params.id, currentUser(req).id, req.body.published, now());
       return detail(req, req.params.id);
     },
   );
