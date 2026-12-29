@@ -12,9 +12,9 @@ Prérequis : Node 24.
 1. `npm install`
 2. `npm run dev`, puis ouvrir http://localhost:8100.
 
-Rien d'autre à configurer : l'app s'ouvre avec une guilde fictive, ses joueurs et ses raids. En
-local, « Se connecter » demande quel joueur être ; une fenêtre privée par joueur permet d'en être
-plusieurs à la fois.
+Rien d'autre à configurer : l'app s'ouvre avec des guildes fictives, leurs joueurs et leurs raids. En
+local, « Se connecter » demande quel joueur être, et dit ce que chacun permet d'essayer ; une fenêtre
+privée par joueur permet d'en être plusieurs à la fois.
 
 ### Avec son compte Battle.net
 

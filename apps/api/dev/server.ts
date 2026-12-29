@@ -21,5 +21,6 @@ await serve(config, db, withFictionalPlayers(battleNet, loginPage(config.apiPort
     db,
     webUrl: config.webUrl,
     battleNetUrl: config.hasBattleNet ? battleNet.authorizeUrl : null,
+    now: () => new Date(),
   }),
 );

@@ -3,10 +3,9 @@ import type { BlizzardClient } from '../src/blizzard/client.ts';
 import {
   FICTIONAL,
   fictionalMembers,
-  GUILD,
   GUILD_GUESTS,
+  GUILDS,
   itemOf,
-  OTHER_GUILD,
   PLAYERS,
   RECRUIT,
   sheetOf,
@@ -69,7 +68,7 @@ export function withFictionalPlayers(real: BlizzardClient, loginPage: string): B
 
     async guildMembers(slug) {
       if (!isFictional(slug)) return real.guildMembers(slug);
-      const guild = [GUILD, OTHER_GUILD].find((known) => known.slug === slug);
+      const guild = GUILDS.find((known) => known.slug === slug);
       return guild
         ? { members: fictionalMembers(guild.id), complete: true, asOf: LAST_PLAYED_AT }
         : null;

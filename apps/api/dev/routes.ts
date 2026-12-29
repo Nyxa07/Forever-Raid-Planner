@@ -1,8 +1,8 @@
-import { isNull, ne, or } from 'drizzle-orm';
+import { and, gt, isNull, ne, or } from 'drizzle-orm';
 import type { App } from '../src/app.ts';
 import type { Db } from '../src/db/index.ts';
 import { raids } from '../src/db/schema.ts';
-import { GUILD, PLAYERS, type Player } from './players.ts';
+import { GUILD, GUILDS, PLAYERS, type Player } from './players.ts';
 import { shareRaidsWithRealAccounts } from './seed.ts';
 
 const LOGIN_PATH = '/dev/login';
@@ -15,10 +15,11 @@ interface DevRoutes {
   webUrl: string;
   /** Adresse de la vraie connexion Battle.net, ou null sans identifiants. */
   battleNetUrl: ((state: string) => string) | null;
+  now: () => Date;
 }
 
 /** Page qui s'intercale avant Battle.net, en local seulement, pour choisir qui être. */
-export function devRoutes(app: App, { db, webUrl, battleNetUrl }: DevRoutes) {
+export function devRoutes(app: App, { db, webUrl, battleNetUrl, now }: DevRoutes) {
   app.get<{ Querystring: { state?: string } }>(LOGIN_PATH, (req, reply) => {
     const state = req.query.state ?? '';
     return reply.type('text/html').send(page(state));
@@ -47,7 +48,7 @@ export function devRoutes(app: App, { db, webUrl, battleNetUrl }: DevRoutes) {
     const byLink = db
       .select({ id: raids.id, title: raids.title })
       .from(raids)
-      .where(or(isNull(raids.guildId), ne(raids.guildId, GUILD.id)))
+      .where(and(or(isNull(raids.guildId), ne(raids.guildId, GUILD.id)), gt(raids.startsAt, now())))
       .all()
       .map(({ id, title }) => `<li><a href="${webUrl}/raids/${id}">${escapeHtml(title)}</a></li>`);
 
@@ -77,6 +78,11 @@ ${suggested.map(link).join('\n')}
 ${others.map(link).join('\n')}
 </ul>
 </details>
+<h2>Guildes fictives</h2>
+<p><small>Griffes les a toutes, et en change depuis la page Guilde.</small></p>
+<ul>
+${GUILDS.map(({ name, hint }) => `<li>${name} <small>${hint}</small></li>`).join('\n')}
+</ul>
 <h2>Raids hors de la guilde</h2>
 <p><small>Absents de l'accueil de ses membres. À ouvrir par ce lien une fois connecté : un raid
 réservé à une autre guilde doit être refusé.</small></p>

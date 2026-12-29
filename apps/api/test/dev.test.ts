@@ -10,7 +10,18 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withFictionalPlayers } from '../dev/blizzard.ts';
 import { loadDevConfig } from '../dev/config.ts';
-import { GUILD, GUILD_GUESTS, OTHER_GUILD, PLAYERS, RECRUIT } from '../dev/players.ts';
+import {
+  CANCELLED_GUILD,
+  GUILD,
+  GUILD_GUESTS,
+  GUILDS,
+  NEW_GUILD,
+  OTHER_GUILD,
+  PLAYERS,
+  RECRUIT,
+  STOPPED_GUILD,
+  UNSTEADY_GUILD,
+} from '../dev/players.ts';
 import { devRoutes } from '../dev/routes.ts';
 import { seed } from '../dev/seed.ts';
 import { raids, users } from '../src/db/schema.ts';
@@ -18,14 +29,20 @@ import { runMaintenance } from '../src/maintenance.ts';
 import { character, fakeBlizzard, type Player, setup, WEB } from './helpers.ts';
 
 /** L'app de développement ; le compte 7 y est un vrai compte Battle.net. */
-async function setupDev() {
+async function setupDev(now?: Date) {
   const real = fakeBlizzard({
     7: [character(1, { guild: { id: 5, name: 'Vraie guilde', slug: 'vraie-guilde' } })],
   });
   const blizzard = withFictionalPlayers(real, 'http://localhost:4100/dev/login');
   const ctx = await setup(blizzard);
+  if (now) ctx.clock.now = now;
   seed(ctx.db, ctx.clock.now);
-  devRoutes(ctx.app, { db: ctx.db, webUrl: WEB, battleNetUrl: real.authorizeUrl });
+  devRoutes(ctx.app, {
+    db: ctx.db,
+    webUrl: WEB,
+    battleNetUrl: real.authorizeUrl,
+    now: () => ctx.clock.now,
+  });
   const loginAs = (pseudo: string) =>
     ctx.login(PLAYERS.find((p) => p.pseudo === pseudo)?.bnetId ?? '');
   return { ...ctx, blizzard, loginAs };
@@ -55,11 +72,14 @@ describe('jeu de données fictif', () => {
     expect(await listRaids(await loginAs('Étranger'))).toEqual([]);
   });
 
-  it('a un joueur dans les deux guildes, pour passer de l’une à l’autre', async () => {
+  it('a un joueur dans toutes les guildes, qui n’en configure que certaines', async () => {
     const { loginAs } = await setupDev();
     const player = await loginAs('Griffes');
     const guilds: GuildDetail[] = (await player.call('GET', '/api/guilds')).json();
-    expect(new Set(guilds.map(({ id }) => id))).toEqual(new Set([GUILD.id, OTHER_GUILD.id]));
+    expect(new Set(guilds.map(({ id }) => id))).toEqual(new Set(GUILDS.map(({ id }) => id)));
+    const configured = guilds.filter((guild) => guild.canConfigure).map(({ id }) => id);
+    expect(configured).not.toContain(GUILD.id);
+    expect(configured).toContain(NEW_GUILD.id);
   });
 
   it("donne à l'officier un raid à composer et un autre déjà réparti", async () => {
@@ -93,29 +113,72 @@ describe('jeu de données fictif', () => {
     expect(seen.filter((r) => !r.isManager)).toHaveLength(3);
   });
 
-  it('a de quoi remplir les bilans de la guilde et du joueur', async () => {
-    const { loginAs } = await setupDev();
-    const member = await loginAs('Élowën');
-    const guild: GuildActivity = (await member.call('GET', '/api/guilds/-1/activity')).json();
-    expect(guild.weeks.filter((w) => w.planned > w.cancelled).length).toBeGreaterThan(4);
-    expect(guild.weeks.some((w) => w.cancelled > 0)).toBe(true);
-    expect(guild.fill.length).toBeGreaterThan(1);
-    expect(guild.shortages.tank).toBeGreaterThan(0);
-    expect(guild.core?.members.length).toBeGreaterThan(0);
+  // Les raids sont datés du lancement : chaque état doit se voir quel que soit le jour de la semaine.
+  it.each([10, 11, 12, 13, 14, 15, 16])(
+    'montre chaque état de l’activité d’une guilde, base créée le %i janvier',
+    async (day) => {
+      const { loginAs } = await setupDev(new Date(`2027-01-${day}T21:00:00Z`));
+      const player = await loginAs('Griffes');
+      const activityOf = async ({ id }: { id: number }): Promise<GuildActivity> =>
+        (await player.call('GET', `/api/guilds/${id}/activity`)).json();
+      const planned = ({ weeks }: GuildActivity) => weeks.reduce((sum, w) => sum + w.planned, 0);
 
-    const mine: PlayerActivity = (await member.call('GET', '/api/me/activity')).json();
-    expect(mine.placed.group).toBeGreaterThan(0);
-    expect(mine.raids).toBeGreaterThan(mine.placed.raids);
-    expect(mine.lateWithdrawals).toBe(1);
-    const master: PlayerActivity = (
-      await (await loginAs('Brisefer')).call('GET', '/api/me/activity')
-    ).json();
-    expect(master.byCharacter).toHaveLength(2);
-    // Une guilde et un joueur sans aucun raid passé, pour voir les pages vides.
-    const other = await loginAs('Cendrelune');
-    expect((await other.call('GET', '/api/guilds/-2/activity')).json()).toMatchObject({ fill: [] });
-    const newcomer = await loginAs('Nouveau');
-    expect((await newcomer.call('GET', '/api/me/activity')).json()).toMatchObject({ raids: 0 });
+      const weekly = await activityOf(GUILD);
+      expect(weekly.fill.length).toBeGreaterThan(1);
+      expect(weekly.fill.some(({ average }) => average > 1)).toBe(true);
+      expect(weekly.shortages.tank).toBeGreaterThan(0);
+      expect(weekly.shortages.healer).toBeGreaterThan(0);
+      // Annulés l'un avant son heure, l'autre après.
+      expect(planned(weekly) - weekly.raids).toBe(2);
+      const core = weekly.core?.members.map(({ name }) => name);
+      expect(core).toContain('Brisefer');
+      expect(core).not.toContain('Exilé');
+
+      const spaced = await activityOf(OTHER_GUILD);
+      expect(spaced.core?.members.length).toBeGreaterThan(0);
+      const [since, oldestWeek] = [spaced.core?.since ?? '', spaced.weeks.at(-1)?.start ?? ''];
+      expect(since < oldestWeek).toBe(true);
+
+      expect(await activityOf(NEW_GUILD)).toMatchObject({ raids: 2, raidWeeks: 2, core: null });
+      expect((await activityOf(UNSTEADY_GUILD)).core?.members).toEqual([]);
+
+      const cancelled = await activityOf(CANCELLED_GUILD);
+      expect(planned(cancelled)).toBeGreaterThan(0);
+      expect(cancelled).toMatchObject({ raids: 0, raidWeeks: 4, core: null });
+
+      const stopped = await activityOf(STOPPED_GUILD);
+      expect(planned(stopped)).toBe(0);
+      expect(stopped).toMatchObject({ raids: 0, raidWeeks: 4, core: null });
+    },
+  );
+
+  it('montre chaque état de l’activité d’un joueur', async () => {
+    const { loginAs } = await setupDev();
+    const activityOf = async (pseudo: string): Promise<PlayerActivity> =>
+      (await (await loginAs(pseudo)).call('GET', '/api/me/activity')).json();
+
+    const twoCharacters = await activityOf('Brisefer');
+    expect(twoCharacters.byCharacter).toHaveLength(2);
+    expect(twoCharacters.byRole).toHaveLength(2);
+    const member = await activityOf('Élowën');
+    expect(member.raids).toBeGreaterThan(member.placed.raids);
+    expect(member.lateWithdrawals).toBe(1);
+    const benched = await activityOf('Plume');
+    expect(benched.placed.group).toBeGreaterThan(0);
+    expect(benched.placed.bench).toBeGreaterThan(0);
+
+    expect((await activityOf('Phénix')).byCharacter).toMatchObject([
+      { character: null, classId: 11 },
+    ]);
+    expect((await activityOf('Exilé')).raids).toBeGreaterThan(3);
+    const unpublished = await activityOf('Cendrelune');
+    expect(unpublished).toMatchObject({ placed: { raids: 0, group: 0, bench: 0 } });
+    expect(unpublished.raids).toBeGreaterThan(0);
+
+    expect(await activityOf('Dodo')).toMatchObject({ raids: 0, lateWithdrawals: 1 });
+    // Retiré d'un raid décalé tard, puis d'un autre avant de s'y réinscrire.
+    expect(await activityOf('Comète')).toMatchObject({ lateWithdrawals: 0 });
+    expect(await activityOf('Nouveau')).toMatchObject({ raids: 0, lateWithdrawals: 0 });
   });
 
   it('garde les raids modifiés et des joueurs à jour aux lancements suivants', async () => {
@@ -153,7 +216,20 @@ describe('page de connexion locale', () => {
     expect(body).toContain('https://bnet.test/authorize');
     for (const { pseudo } of PLAYERS) expect(body).toContain(`>${pseudo}</a>`);
     expect(body).not.toContain('<script>');
+    expect(body).toContain('&#60;script&#62;');
     expect(body).not.toContain('a"b');
+  });
+
+  it('ne donne le lien que des raids à venir', async () => {
+    const { app, db, clock } = await setupDev();
+    const { body } = await app.inject({ url: '/dev/login' });
+    const linked = db
+      .select()
+      .from(raids)
+      .all()
+      .filter(({ id }) => body.includes(id));
+    expect(linked).toHaveLength(2);
+    expect(linked.every(({ startsAt }) => startsAt > clock.now)).toBe(true);
   });
 });
 

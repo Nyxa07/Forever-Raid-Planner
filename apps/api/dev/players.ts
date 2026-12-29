@@ -5,6 +5,7 @@ import {
   SPECS,
   type SpecId,
   type Statistics,
+  specsOf,
 } from '@frp/shared';
 import type {
   BlizzardCharacter,
@@ -35,20 +36,85 @@ const CLASSES = {
 };
 type ClassName = keyof typeof CLASSES;
 
-export const GUILD = { id: -1, name: 'Les Veilleurs', slug: `${FICTIONAL}veilleurs` };
-export const OTHER_GUILD = { id: -2, name: 'La Cendre et le Givre', slug: `${FICTIONAL}cendre` };
+interface FictionalGuild extends BlizzardGuild {
+  /** Ce que son onglet Activité permet de voir, pour la page de connexion. */
+  hint: string;
+}
+
+const fictionalGuild = (id: number, name: string, slug: string, hint: string): FictionalGuild => ({
+  id,
+  name,
+  slug: `${FICTIONAL}${slug}`,
+  hint,
+});
+
+export const GUILD = fictionalGuild(
+  -1,
+  'Les Veilleurs',
+  'veilleurs',
+  'un ou deux raids par semaine, dont des annulés et un décalé',
+);
+export const OTHER_GUILD = fictionalGuild(
+  -2,
+  'La Cendre et le Givre',
+  'cendre',
+  'un raid toutes les trois semaines : son noyau remonte plus loin que le bilan',
+);
+export const NEW_GUILD = fictionalGuild(
+  -3,
+  'Les Premiers Pas',
+  'pas',
+  'débute : pas encore assez de semaines de raids pour un noyau',
+);
+export const UNSTEADY_GUILD = fictionalGuild(
+  -4,
+  'Les Intermittents',
+  'intermittents',
+  'un raid par semaine, mais personne d’assez régulier pour le noyau',
+);
+export const CANCELLED_GUILD = fictionalGuild(
+  -5,
+  'Le Dernier Rempart',
+  'rempart',
+  'tous ses raids récents sont annulés',
+);
+export const STOPPED_GUILD = fictionalGuild(
+  -6,
+  'Les Endormis',
+  'endormis',
+  "à l'arrêt : aucun raid depuis plus de huit semaines",
+);
+/** Les mêmes joueurs s'y retrouvent, chacun avec un personnage par guilde. */
+const SMALL_GUILDS = [NEW_GUILD, UNSTEADY_GUILD, CANCELLED_GUILD, STOPPED_GUILD];
+export const GUILDS = [GUILD, OTHER_GUILD, ...SMALL_GUILDS];
+
+/** Rang de simple membre, sous les officiers et les vétérans. */
+const MEMBER_RANK = 3;
+
+interface Alt {
+  className: ClassName;
+  /** Celle du personnage principal, sauf mention contraire. */
+  guild?: BlizzardGuild;
+  rank?: number;
+}
+
+const inSmallGuilds = (className: ClassName, rank?: number): Alt[] =>
+  SMALL_GUILDS.map((guild) => ({ className, guild, rank }));
 
 interface Traits {
   /** Réponse au raid à composer ; null si le joueur n'y a pas encore répondu. */
   attendance: Attendance | null;
   comment: string;
-  /** Classe d'un second personnage. */
-  alt?: ClassName;
+  /** Ses autres personnages, simples membres sauf mention contraire. */
+  alts: Alt[];
   guild: BlizzardGuild | null;
-  /** Guilde du second personnage, si ce n'est pas la même. */
-  altGuild?: BlizzardGuild;
-  /** Rang de son personnage principal ; le second est simple membre. */
+  /** Rang de son personnage principal. */
   rank: number;
+  /**
+   * Avec quoi il a joué les raids passés de la guilde principale : un personnage effacé depuis ou, sans
+   * `className`, le même, parti depuis.
+   */
+  former?: { className?: ClassName; spec: SpecId };
   /** Ce que ce joueur permet d'essayer : il figure alors en tête de la page de connexion. */
   hint?: string;
   /** Fiche illisible : partage désactivé par le joueur, ou Blizzard en panne. */
@@ -74,7 +140,7 @@ const ROWS: PlayerRow[] = [
     'guerrier',
     'warrior-protection',
     {
-      alt: 'prêtre',
+      alts: [{ className: 'prêtre' }],
       rank: 0,
       hint: 'GM : un raid à composer, un brouillon, un raid passé',
     },
@@ -93,7 +159,10 @@ const ROWS: PlayerRow[] = [
     'Clairbois',
     'druide',
     'druid-feral-tank',
-    { alt: 'voleur', altGuild: OTHER_GUILD, hint: 'un personnage dans chacune des deux guildes' },
+    {
+      alts: [{ className: 'voleur', guild: OTHER_GUILD }, ...inSmallGuilds('guerrier', 0)],
+      hint: 'un personnage dans chaque guilde, GM des quatre petites : pour passer de l’une à l’autre',
+    },
   ],
   ['Muraille', 'Hadrien', 'Grandmur', 'guerrier', 'warrior-protection'],
   ['Bouclier', 'Éadric', 'Boisdefer', 'paladin', 'paladin-protection', { attendance: 'maybe' }],
@@ -104,11 +173,18 @@ const ROWS: PlayerRow[] = [
     'prêtre',
     'priest-holy',
     {
-      hint: 'membre, avec des inscriptions',
+      hint: 'membre, avec des inscriptions et un désistement',
       comment: 'Je peux passer ombre si on est trop de soigneurs',
     },
   ],
-  ['Totem', 'Kaldur', 'Pierrelame', 'chaman', 'shaman-restoration', { alt: 'chasseur' }],
+  [
+    'Totem',
+    'Kaldur',
+    'Pierrelame',
+    'chaman',
+    'shaman-restoration',
+    { alts: [{ className: 'chasseur' }] },
+  ],
   ['Sève', 'Sylvaine', 'Racine', 'druide', 'druid-restoration'],
   ['Lumière', 'Théodric', 'Saintclair', 'paladin', 'paladin-holy'],
   ['Pansement', 'Isaura', 'Doucemain', 'prêtre', 'priest-discipline'],
@@ -126,7 +202,7 @@ const ROWS: PlayerRow[] = [
   ['Source', 'Ondin', 'Clairruisseau', 'chaman', 'shaman-restoration', { attendance: null }],
   ['Barthélémy-le-Très-Patient', 'Barthélémy', 'Quatrevents-Montclair', 'mage', 'mage-frost'],
   ['Givre', 'Liora', 'Froideflamme', 'mage', 'mage-fire'],
-  ['Pyro', 'Cendre', 'Vif', 'mage', 'mage-arcane', { alt: 'démoniste' }],
+  ['Pyro', 'Cendre', 'Vif', 'mage', 'mage-arcane', { alts: [{ className: 'démoniste' }] }],
   ['Carquois', 'Fenris', 'Longtrait', 'chasseur', 'hunter-marksmanship'],
   ['Faucon', 'Maëlle', 'Ventarc', 'chasseur', 'hunter-beast-mastery'],
   ['Ombrelin', 'Sicaire', 'Ombrelin', 'voleur', 'rogue-combat', { sheet: 'hidden' }],
@@ -144,10 +220,10 @@ const ROWS: PlayerRow[] = [
   ['Pacte', 'Malvina', 'Noirpacte', 'démoniste', 'warlock-destruction'],
   ['Braise', 'Corvin', 'Sangsue', 'démoniste', 'warlock-affliction', { sheet: 'down' }],
   ['Hache', 'Borin', 'Hachegrise', 'guerrier', 'warrior-fury'],
-  ['Rempart', 'Garance', 'Acier', 'guerrier', 'warrior-arms', { alt: 'paladin' }],
+  ['Rempart', 'Garance', 'Acier', 'guerrier', 'warrior-arms', { alts: [{ className: 'paladin' }] }],
   ['Vengeur', 'Roland', 'Jugement', 'paladin', 'paladin-retribution'],
   ['Foudre', 'Orage', 'Tonnecime', 'chaman', 'shaman-elemental'],
-  ['Plume', 'Séléné', 'Hibou', 'druide', 'druid-balance'],
+  ['Plume', 'Séléné', 'Hibou', 'druide', 'druid-balance', { hint: 'membre, parfois remplaçant' }],
   ['Silence', 'Nocturne', 'Murmure', 'prêtre', 'priest-shadow', { attendance: 'maybe' }],
   ['Piège', 'Rust', 'Collet', 'chasseur', 'hunter-survival', { attendance: 'maybe' }],
   [
@@ -158,8 +234,25 @@ const ROWS: PlayerRow[] = [
     'mage-frost',
     { attendance: 'absent', comment: 'En vacances' },
   ],
-  ['Dodo', 'Pip', 'Songe', 'voleur', 'rogue-subtlety', { attendance: 'absent' }],
-  ['Comète', 'Astrid', 'Filante', 'mage', 'mage-fire', { attendance: null }],
+  [
+    'Dodo',
+    'Pip',
+    'Songe',
+    'voleur',
+    'rogue-subtlety',
+    { attendance: 'absent', hint: 'aucun raid à son actif, mais un désistement' },
+  ],
+  [
+    'Comète',
+    'Astrid',
+    'Filante',
+    'mage',
+    'mage-fire',
+    {
+      attendance: null,
+      hint: 'deux retraits de dernière minute qui ne comptent pas : raid décalé, puis réinscription',
+    },
+  ],
   ['Étincelle', 'Tilda', 'Rouage', 'mage', 'mage-arcane', { attendance: null }],
   ['Flèche', 'Gwendal', 'Hautbois', 'chasseur', 'hunter-marksmanship', { attendance: null }],
   ['Traque', 'Ilyana', 'Piste-Longue', 'chasseur', 'hunter-beast-mastery', { attendance: null }],
@@ -176,7 +269,7 @@ const ROWS: PlayerRow[] = [
     'Premierpas',
     'guerrier',
     null,
-    { alt: 'mage', rank: 4, hint: "recrue qui n'a encore répondu à aucun raid" },
+    { alts: [{ className: 'mage' }], rank: 4, hint: "recrue qui n'a encore répondu à aucun raid" },
   ],
   // Le premier de cette guilde crée son raid, invisible des autres joueurs.
   [
@@ -185,12 +278,44 @@ const ROWS: PlayerRow[] = [
     'Cendrelune',
     'guerrier',
     'warrior-protection',
-    { guild: OTHER_GUILD, rank: 0, hint: "GM d'une autre guilde" },
+    {
+      guild: OTHER_GUILD,
+      rank: 0,
+      hint: "GM d'une autre guilde, dont les groupes n'ont jamais été publiés",
+    },
   ],
-  ['Baume', 'Orphée', 'Miel', 'prêtre', 'priest-discipline', { guild: OTHER_GUILD }],
-  ['Glaçon', 'Boréal', 'Engelure', 'mage', 'mage-frost', { guild: OTHER_GUILD }],
-  ['Tison', 'Scorie', 'Charbon', 'démoniste', 'warlock-destruction', { guild: OTHER_GUILD }],
-  ['Épine', 'Ronce', 'Griffeterre', 'druide', 'druid-balance', { guild: OTHER_GUILD }],
+  [
+    'Baume',
+    'Orphée',
+    'Miel',
+    'prêtre',
+    'priest-discipline',
+    { guild: OTHER_GUILD, alts: inSmallGuilds('druide') },
+  ],
+  [
+    'Glaçon',
+    'Boréal',
+    'Engelure',
+    'mage',
+    'mage-frost',
+    { guild: OTHER_GUILD, alts: inSmallGuilds('chasseur') },
+  ],
+  [
+    'Tison',
+    'Scorie',
+    'Charbon',
+    'démoniste',
+    'warlock-destruction',
+    { guild: OTHER_GUILD, alts: inSmallGuilds('mage') },
+  ],
+  [
+    'Épine',
+    'Ronce',
+    'Griffeterre',
+    'druide',
+    'druid-balance',
+    { guild: OTHER_GUILD, alts: inSmallGuilds('voleur') },
+  ],
   [
     'Étranger',
     'Vagn',
@@ -198,6 +323,29 @@ const ROWS: PlayerRow[] = [
     'voleur',
     null,
     { guild: null, hint: 'sans guilde : ne voit que les raids ouverts par leur lien' },
+  ],
+  [
+    'Phénix',
+    'Solal',
+    'Renaissant',
+    'chaman',
+    'shaman-enhancement',
+    {
+      former: { className: 'druide', spec: 'druid-balance' },
+      hint: 'a effacé le personnage de ses raids passés',
+    },
+  ],
+  [
+    'Exilé',
+    'Tancrède',
+    'Sansterre',
+    'chasseur',
+    'hunter-survival',
+    {
+      guild: null,
+      former: { spec: 'hunter-survival' },
+      hint: 'a quitté la guilde : garde son activité, mais sort du noyau',
+    },
   ],
 ];
 
@@ -222,20 +370,30 @@ function character(
   };
 }
 
-/** Rang de simple membre, sous les officiers et les vétérans. */
-const MEMBER_RANK = 3;
+const ALT_SURNAMES = ['Second', 'Tiers', 'Quart', 'Quint', 'Sixte'];
 
 export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits], i) => {
-  const { alt, guild, altGuild, ...rest }: Traits = {
+  const { alts, guild, former, ...rest }: Traits = {
     attendance: 'present',
     comment: '',
+    alts: [],
     guild: GUILD,
     rank: MEMBER_RANK,
     sheet: 'shown',
     ...traits,
   };
   const main = character(-1 - i, name, surname, className, 60, guild);
-  const second = alt && character(-1001 - i, name, 'Second', alt, 20 + (i % 40), altGuild ?? guild);
+  const others = alts.map((alt, n) => ({
+    rank: alt.rank ?? MEMBER_RANK,
+    character: character(
+      -1001 - 100 * n - i,
+      name,
+      ALT_SURNAMES[n] ?? '',
+      alt.className,
+      20 + (i % 40),
+      alt.guild ?? guild,
+    ),
+  }));
   return {
     ...rest,
     /** Identifiant de compte, qui sert aussi de code de connexion et de jeton. */
@@ -245,7 +403,14 @@ export const PLAYERS = ROWS.map(([pseudo, name, surname, className, spec, traits
     spec,
     role: spec && SPECS[spec].role,
     main,
-    characters: second ? [main, second] : [main],
+    others,
+    characters: [main, ...others.map((alt) => alt.character)],
+    former: former && {
+      spec: former.spec,
+      character: former.className
+        ? character(-3001 - i, name, 'Disparu', former.className, 60, GUILD)
+        : { ...main, guild: GUILD },
+    },
   };
 });
 export type Player = (typeof PLAYERS)[number];
@@ -276,8 +441,14 @@ export const GUILD_GUESTS = GUESTS.map(([name, surname, className, level], i) =>
 
 const RANKS = new Map([
   [RECRUIT.id, 1],
-  ...PLAYERS.map(({ main, rank }) => [main.id, rank] as const),
+  ...PLAYERS.flatMap(({ main, rank, others }) => [
+    [main.id, rank] as const,
+    ...others.map((alt) => [alt.character.id, alt.rank] as const),
+  ]),
 ]);
+
+/** Spécialisation avec laquelle un joueur s'inscrit sur un autre personnage que le principal. */
+export const altSpec = ({ classId }: BlizzardCharacter) => specsOf(classId).at(-1);
 
 /** Membres d'une guilde fictive, tels que Blizzard les listerait. */
 export function fictionalMembers(guildId: number): GuildMember[] {
