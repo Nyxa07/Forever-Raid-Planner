@@ -101,7 +101,7 @@ describe('jeu de données fictif', () => {
     expect(guild.weeks.some((w) => w.cancelled > 0)).toBe(true);
     expect(guild.fill.length).toBeGreaterThan(1);
     expect(guild.shortages.tank).toBeGreaterThan(0);
-    expect(guild.core?.length).toBeGreaterThan(0);
+    expect(guild.core?.members.length).toBeGreaterThan(0);
 
     const mine: PlayerActivity = (await member.call('GET', '/api/me/activity')).json();
     expect(mine.placed.group).toBeGreaterThan(0);
