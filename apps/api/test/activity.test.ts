@@ -183,6 +183,17 @@ it("ne montre l'activité d'une guilde qu'à ses membres actuels, quel que soit 
   }
 });
 
+it('dit combien de raids non annulés il compte, et sur combien de semaines', async () => {
+  const { cancel, guildActivity, raid } = await setupActivity();
+  expect(await guildActivity()).toMatchObject({ raids: 0, raidWeeks: 0 });
+  await raid('2027-02-24T19:30:00Z');
+  await raid('2027-02-25T19:30:00Z', {}, { instance: 'onyxia' });
+  await raid('2027-02-10T19:30:00Z');
+  await cancel(await raid('2027-02-11T19:30:00Z'));
+  await cancel(await raid('2027-01-27T19:30:00Z'));
+  expect(await guildActivity()).toMatchObject({ raids: 3, raidWeeks: 2 });
+});
+
 it("donne le remplissage moyen par instance, d'après les inscrits présents à l'heure du raid", async () => {
   const { as, at, cancel, guildActivity, raid } = await setupActivity();
   const present = (...numbers: number[]): Answers =>

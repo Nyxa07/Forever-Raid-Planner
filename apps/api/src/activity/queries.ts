@@ -52,13 +52,11 @@ function lacks(role: Role, { instance, present, raidSize }: Run): boolean {
  * Membres actuels inscrits présents presque chaque semaine de raids. Compter par semaine ne pénalise
  * personne quand deux raids ont lieu le même soir.
  */
-function coreOf(tx: DbOrTx, guildId: number, runs: Run[]): GuildActivity['core'] {
-  const weeks = [...Map.groupBy(runs, (run) => weekOf(run.startsAt))]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .slice(0, CORE_WEEKS.counted);
-  if (weeks.length < CORE_WEEKS.counted) return null;
+function coreOf(tx: DbOrTx, guildId: number, byWeek: Map<string, Run[]>): GuildActivity['core'] {
+  if (byWeek.size < CORE_WEEKS.counted) return null;
+  const lastWeeks = [...byWeek].sort(([a], [b]) => b.localeCompare(a)).slice(0, CORE_WEEKS.counted);
   const weeksOf = new Map<number, number>();
-  for (const [, runs] of weeks) {
+  for (const [, runs] of lastWeeks) {
     const present = new Set(runs.flatMap((run) => run.present.map((player) => player.userId)));
     for (const userId of present) weeksOf.set(userId, (weeksOf.get(userId) ?? 0) + 1);
   }
@@ -89,19 +87,22 @@ export function getGuildActivity(
     if (!guildRightsOf(tx, userId).has(guildId)) throw notFound('Guilde');
     const { held, cancelled } = guildHistory(tx, guildId, periodStart(now), now);
     const runs = held.map((run) => ({ ...run, present: run.players.filter(isPresent) }));
-    const countIn = (week: string, raids: { startsAt: Date }[]) =>
-      raids.filter(({ startsAt }) => weekOf(startsAt) === week).length;
+    const byWeek = Map.groupBy(runs, (run) => weekOf(run.startsAt));
+    const cancelledByWeek = Map.groupBy(cancelled, (raid) => weekOf(raid.startsAt));
     return {
       weeks: weeksUntil(now).map((start) => {
-        const calledOff = countIn(start, cancelled);
-        return { start, planned: countIn(start, runs) + calledOff, cancelled: calledOff };
+        const calledOff = cancelledByWeek.get(start)?.length ?? 0;
+        const planned = (byWeek.get(start)?.length ?? 0) + calledOff;
+        return { start, planned, cancelled: calledOff };
       }),
+      raids: runs.length,
+      raidWeeks: byWeek.size,
       fill: fillOf(runs),
       shortages: {
         tank: runs.filter((run) => lacks('tank', run)).length,
         healer: runs.filter((run) => lacks('healer', run)).length,
       },
-      core: coreOf(tx, guildId, runs),
+      core: coreOf(tx, guildId, byWeek),
     };
   });
 }

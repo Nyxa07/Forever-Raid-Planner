@@ -120,11 +120,12 @@ présents : l'app ne sait pas qui est venu.
 
 L'activité d'une guilde est visible par tous ses membres actuels, quel que soit leur rang ; pour les autres,
 404 `not_found`. Un raid compte pour la guilde à laquelle il était réservé à son heure, un raid ouvert pour
-aucune. `average` est la moyenne, raid par raid, des inscrits présents rapportés à la taille du raid ;
-elle dépasse 1 quand ils sont plus nombreux que les places. `shortages` compte les raids qui avaient moins
-de tanks, ou de soigneurs, que le minimum de `raids/rules.ts`. `core` nomme les membres actuels inscrits
-présents au moins 3 des 4 dernières semaines où la guilde a eu un raid non annulé ; null s'il y en a moins de
-4 dans la période. C'est le seul détail par joueur : ni désistement, ni absence, ni taux, ni classement.
+aucune. `raids` compte ceux qui n'ont pas été annulés, et `raidWeeks` les semaines qui en ont eu un ; la suite
+ne porte que sur eux. `average` est la moyenne, raid par raid, des inscrits présents rapportés à la taille du
+raid ; elle dépasse 1 quand ils sont plus nombreux que les places. `shortages` compte les raids qui avaient
+moins de tanks, ou de soigneurs, que le minimum de `raids/rules.ts`. `core` nomme les membres actuels inscrits
+présents au moins 3 des 4 dernières de ces semaines ; null si `raidWeeks` est inférieur à 4. C'est le seul
+détail par joueur : ni désistement, ni absence, ni taux, ni classement.
 
 L'activité d'un joueur n'est donnée qu'à lui, pas à ses officiers. Elle compte les raids non annulés où il
 était inscrit présent, toutes guildes et raids ouverts compris. Un personnage effacé reste compté, sous sa

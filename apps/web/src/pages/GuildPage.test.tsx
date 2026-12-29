@@ -84,6 +84,8 @@ describe('activité', () => {
   const week = (start: string, planned: number, cancelled = 0) => ({ start, planned, cancelled });
   const activity: GuildActivity = {
     weeks: [week('2026-12-23', 3, 1), week('2026-12-16', 1), week('2026-12-09', 0)],
+    raids: 3,
+    raidWeeks: 2,
     fill: [
       { instance: 'hyjal-summit', raids: 2, average: 1.15 },
       { instance: 'onyxia', raids: 1, average: 0.5 },
@@ -107,7 +109,13 @@ describe('activité', () => {
   });
 
   it('explique ce qui manque au lieu de montrer des zéros', () => {
-    const empty = { fill: [], shortages: { tank: 0, healer: 0 }, core: null };
+    const empty = {
+      raids: 0,
+      raidWeeks: 0,
+      fill: [],
+      shortages: { tank: 0, healer: 0 },
+      core: null,
+    };
     const none = text({ weeks: [week('2026-12-23', 0)], ...empty });
     expect(none).toContain('Aucun raid réservé à la guilde');
     expect(none).not.toContain('Noyau régulier');
