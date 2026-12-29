@@ -79,6 +79,12 @@ n'est de la guilde.
 Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
 [WoWSims](https://github.com/wowsims/forever), simulateur libre sous licence MIT, lu une fois par jour.
 
+## Historique des raids
+
+Pour de futures statistiques, chaque instance garde dans sa base les inscrits et les groupes de chaque raid,
+tels qu'à son heure, sans limite de durée, et les changements de réponse des joueurs pendant deux ans.
+Le lien vers un personnage disparaît avec ses données Blizzard.
+
 ## Licence
 
 [MIT](LICENSE). Elle ne couvre que le code : les données et les images du jeu appartiennent à Blizzard.

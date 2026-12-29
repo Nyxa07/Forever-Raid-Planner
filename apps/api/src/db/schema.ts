@@ -190,3 +190,82 @@ export const groupMembers = sqliteTable('group_members', {
   groupId: integer('group_id').references(() => groups.id, { onDelete: 'cascade' }),
   position: integer('position').notNull(),
 });
+
+/**
+ * Journal des réponses, en ajout seul : `signups` ne garde que la dernière. Ni commentaire, ni
+ * personnage, qui est une donnée Blizzard. Voir `raids/history.ts`, comme pour les tables suivantes.
+ */
+export const signupLog = sqliteTable(
+  'signup_log',
+  {
+    id: integer('id').primaryKey(),
+    raidId: text('raid_id')
+      .notNull()
+      .references(() => raids.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** null quand le joueur retire son inscription, comme `spec`. */
+    attendance: text('attendance').$type<Attendance>(),
+    spec: text('spec').$type<SpecId>(),
+    at: timestamp('at').notNull(),
+  },
+  (t) => [index('signup_log_raid_user_idx').on(t.raidId, t.userId)],
+);
+
+/** Journal des raids, en ajout seul : leur état après chaque changement de date, statut ou publication. */
+export const raidLog = sqliteTable(
+  'raid_log',
+  {
+    id: integer('id').primaryKey(),
+    raidId: text('raid_id')
+      .notNull()
+      .references(() => raids.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at').notNull(),
+    status: text('status').$type<RaidStatus>().notNull(),
+    rosterPublished: integer('roster_published', { mode: 'boolean' }).notNull(),
+    at: timestamp('at').notNull(),
+  },
+  (t) => [index('raid_log_raid_idx').on(t.raidId)],
+);
+
+/**
+ * Un raid tel qu'il était à son heure, sauf s'il était annulé. C'est ce qui était prévu, pas qui est
+ * venu. Un raid déplacé après son heure en a une par date.
+ */
+export const raidRuns = sqliteTable(
+  'raid_runs',
+  {
+    id: integer('id').primaryKey(),
+    raidId: text('raid_id')
+      .notNull()
+      .references(() => raids.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at').notNull(),
+    instance: text('instance').$type<InstanceId>().notNull(),
+    raidSize: integer('raid_size').notNull(),
+    guildId: integer('guild_id'),
+    rosterPublished: integer('roster_published', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [unique('raid_runs_raid_start').on(t.raidId, t.startsAt)],
+);
+
+/** Tous les inscrits à l'heure du raid, absents compris. */
+export const raidRunPlayers = sqliteTable(
+  'raid_run_players',
+  {
+    runId: integer('run_id')
+      .notNull()
+      .references(() => raidRuns.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Un simple lien : null une fois les données Blizzard du personnage effacées. */
+    characterId: integer('character_id').references(() => characters.id, { onDelete: 'set null' }),
+    spec: text('spec').$type<SpecId>().notNull(),
+    attendance: text('attendance').$type<Attendance>().notNull(),
+    placement: text('placement').$type<'group' | 'bench' | 'unplaced'>().notNull(),
+    /** Rang du groupe, à partir de 0 ; null hors d'un groupe. */
+    groupPosition: integer('group_position'),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.userId] })],
+);

@@ -101,6 +101,14 @@ remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
 
+**Historique.** Aucune route ne le donne encore. La base garde deux ans chaque changement de réponse ou de
+spécialisation, retraits compris (`signup_log`), et chaque changement de date, de statut ou de publication
+(`raid_log`). Elle garde sans limite une copie des inscrits et des groupes à l'heure du raid
+(`raid_runs`), que les changements suivants ne touchent pas. Un raid annulé avant son heure n'est pas
+copié ; un raid déplacé après son heure l'est pour chaque date. Cette copie dit ce qui était prévu, pas
+qui est venu. Le personnage y est un lien, vide si ses données Blizzard ont été purgées ; le joueur et sa
+spécialisation restent.
+
 **Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à
 son joueur, aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres,
 404 `not_found`. Dans un raid, `sheetVisible` le dit pour chaque inscrit. Un personnage n'a pas de fiche

@@ -36,6 +36,20 @@
       "when": 1798502153142,
       "tag": "0004_statistiques_totales",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798537190391,
+      "tag": "0005_historique_raids",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798537784166,
+      "tag": "0006_personnage_copies",
+      "breakpoints": true
     }
   ]
 }

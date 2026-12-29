@@ -4,6 +4,7 @@ import { refreshItemLevels } from './characters/gear.ts';
 import { refreshCharacter } from './characters/refresh.ts';
 import { characters, guilds, sessions, sheets, users } from './db/schema.ts';
 import { hasAppUser, type SyncDeps, syncGuilds } from './guilds/sync.ts';
+import { copyStartedRaids, purgeLogs } from './raids/history.ts';
 import type { ItemLevels } from './wowsims.ts';
 
 const DAY_MS = 86_400_000;
@@ -15,12 +16,14 @@ interface MaintenanceDeps extends SyncDeps {
 }
 
 /**
- * Rafraîchit les niveaux d'objets, les guildes et les personnages, puis efface toute donnée Blizzard
- * trop ancienne.
+ * Copie les raids commencés, rafraîchit les niveaux d'objets, les guildes et les personnages, puis
+ * efface les journaux et toute donnée Blizzard trop anciens.
  */
 export async function runMaintenance(deps: MaintenanceDeps) {
   const { db, fetchItemLevels, now, onError } = deps;
   const daysAgo = (days: number) => new Date(now().getTime() - days * DAY_MS);
+  db.transaction((tx) => copyStartedRaids(tx, now()));
+  purgeLogs(db, now());
   await refreshItemLevels(db, fetchItemLevels, daysAgo(REFRESH_AFTER_DAYS), now).catch(onError);
   await syncGuilds(deps, daysAgo(REFRESH_AFTER_DAYS));
   await refreshPlayers(deps, daysAgo(REFRESH_AFTER_DAYS));
