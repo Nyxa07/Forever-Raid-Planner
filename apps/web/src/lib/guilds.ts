@@ -16,6 +16,17 @@ export const guildsQuery = queryOptions({
   refetchInterval: ({ state }) => (state.data?.some((guild) => guild.syncing) ? 5_000 : false),
 });
 
+const LAST_GUILD = 'lastGuild';
+
+/** Retient sur cet appareil la guilde consultée, pour la rouvrir la prochaine fois. */
+export const rememberGuild = ({ id }: Guild) => localStorage.setItem(LAST_GUILD, String(id));
+
+/** Guilde à ouvrir quand l'adresse n'en nomme aucune : la dernière consultée ou, à défaut, la première. */
+export function guildToOpen<G extends Guild>(guilds: G[]): G | undefined {
+  const last = localStorage.getItem(LAST_GUILD);
+  return guilds.find(({ id }) => String(id) === last) ?? guilds[0];
+}
+
 /** Change les réglages d'une guilde, puis relit tout ce que les droits de l'utilisateur décident. */
 export function useSaveSettings(guildId: number) {
   const queryClient = useQueryClient();

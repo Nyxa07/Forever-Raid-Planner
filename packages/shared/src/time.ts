@@ -42,8 +42,23 @@ const long = new Intl.DateTimeFormat('fr-FR', {
 export const addDays = (day: string, count: number) =>
   new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
-/** Le mercredi qui ouvre la semaine : c'est le jour où les verrouillages de raid se réinitialisent. */
-export const raidWeekStart = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 4) % 7));
+/**
+ * ISO UTC → le mercredi qui ouvre la semaine, à Paris : c'est le jour où les verrouillages de raid se
+ * réinitialisent.
+ */
+export function raidWeekStart(iso: string): string {
+  const day = parisDay(iso);
+  return addDays(day, -((new Date(day).getUTCDay() + 4) % 7));
+}
+
+/** Semaines que couvre un bilan d'activité, celle en cours comprise. */
+export const ACTIVITY_WEEKS = 8;
+
+/**
+ * Noyau régulier d'une guilde : les joueurs inscrits présents au moins `needed` des `counted` dernières
+ * semaines où elle a eu un raid, même plus anciennes que le bilan.
+ */
+export const CORE_WEEKS = { counted: 4, needed: 3 };
 
 /** Le premier du mois s'écrit « 1er » ; `Intl` écrit « 1 ». */
 export const withFirst = (date: string) => date.replace(/(?<!\d)1(?!\d)/g, '1er');

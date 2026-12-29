@@ -12,9 +12,9 @@ Prérequis : Node 24.
 1. `npm install`
 2. `npm run dev`, puis ouvrir http://localhost:8100.
 
-Rien d'autre à configurer : l'app s'ouvre avec une guilde fictive, ses joueurs et ses raids. En
-local, « Se connecter » demande quel joueur être ; une fenêtre privée par joueur permet d'en être
-plusieurs à la fois.
+Rien d'autre à configurer : l'app s'ouvre avec des guildes fictives, leurs joueurs et leurs raids. En
+local, « Se connecter » demande quel joueur être, et dit ce que chacun permet d'essayer ; une fenêtre
+privée par joueur permet d'en être plusieurs à la fois.
 
 ### Avec son compte Battle.net
 
@@ -28,7 +28,7 @@ personnage de la guilde fictive, et gère une partie de ses raids.
 ### Données locales
 
 Elles sont dans `data/dev`, créées au premier lancement puis conservées. Pour repartir de données
-neuves, avec des raids à venir : arrêter l'app, puis `npm run dev:reset`.
+neuves, avec des raids à venir et passés : arrêter l'app, puis `npm run dev:reset`.
 
 L'API est sur http://localhost:4100. Si un port est pris, changer `WEB_PORT` ou `API_PORT` dans `.env`
 (changer `API_PORT` impose de mettre à jour la Redirect URL).
@@ -81,9 +81,14 @@ Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
 
 ## Historique des raids
 
-Pour de futures statistiques, chaque instance garde dans sa base les inscrits et les groupes de chaque raid,
-tels qu'à son heure, sans limite de durée, et les changements de réponse des joueurs pendant deux ans.
-Le lien vers un personnage disparaît avec ses données Blizzard.
+Chaque instance garde dans sa base les inscrits et les groupes de chaque raid, tels qu'à son heure, sans
+limite de durée, et les changements de réponse des joueurs pendant deux ans. Le lien vers un personnage
+disparaît avec ses données Blizzard.
+
+L'app en tire deux bilans des huit dernières semaines : l'activité de la guilde, que voient tous ses
+membres et qui ne montre rien de négatif sur un joueur, et celle de chaque joueur, désistements compris,
+qu'il est seul à voir. Le noyau régulier d'une guilde peut remonter plus loin : il se cherche dans ses quatre
+dernières semaines de raids.
 
 ## Licence
 

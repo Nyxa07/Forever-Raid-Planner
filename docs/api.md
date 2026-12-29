@@ -11,10 +11,12 @@ forme `{ code, message }`, où `message` est en français et affichable tel quel
 | `GET /api/auth/login?returnTo=`          | libre                     | redirection vers Battle.net, puis `returnTo` |
 | `POST /api/auth/logout`                  | libre                     | → 204                                        |
 | `GET /api/me`                            | connecté                  | → `Me`                                       |
+| `GET /api/me/activity`                   | connecté                  | → `PlayerActivity`, la sienne                |
 | `GET /api/characters`                    | connecté                  | → `OwnCharacter[]`, les siens                |
 | `GET /api/characters/:id/sheet`          | voir « Fiches »           | → `CharacterSheet`                           |
 | `GET /api/guilds`                        | connecté                  | → `GuildDetail[]`, les siennes               |
 | `PUT /api/guilds/:id/settings`           | voir « Droits de guilde » | `GuildSettings` → `GuildSettings`            |
+| `GET /api/guilds/:id/activity`           | membre de la guilde       | → `GuildActivity`                            |
 | `GET /api/raids`                         | connecté                  | → `RaidSummary[]`                            |
 | `POST /api/raids`                        | connecté                  | `RaidInput` → 201 `RaidDetail`               |
 | `GET /api/raids/:id`                     | connecté                  | → `RaidDetail`                               |
@@ -101,13 +103,43 @@ remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
 
-**Historique.** Aucune route ne le donne encore. La base garde deux ans chaque changement de réponse ou de
-spécialisation, retraits compris (`signup_log`), et chaque changement de date, de statut ou de publication
-(`raid_log`). Elle garde sans limite une copie des inscrits et des groupes à l'heure du raid
-(`raid_runs`), que les changements suivants ne touchent pas. Un raid annulé avant son heure n'est pas
-copié ; un raid déplacé après son heure l'est pour chaque date. Cette copie dit ce qui était prévu, pas
-qui est venu. Le personnage y est un lien, vide si ses données Blizzard ont été purgées ; le joueur et sa
+**Historique.** Il sert aux bilans d'activité ; aucune route ne le donne tel quel. La base garde deux ans
+chaque changement de réponse ou de spécialisation, retraits compris (`signup_log`), et chaque changement de
+date, de statut ou de publication (`raid_log`). Elle garde sans limite une copie des inscrits et des groupes
+à l'heure du raid (`raid_runs`), que les changements suivants ne touchent pas. Un raid annulé avant son heure
+n'est pas copié ; un raid déplacé après son heure l'est pour chaque date. Cette copie dit ce qui était prévu,
+pas qui est venu. Le personnage y est un lien, vide si ses données Blizzard ont été purgées ; le joueur et sa
 spécialisation restent.
+
+**Activité.** Deux bilans des 8 dernières semaines, du mercredi au mardi, celle en cours comprise ; seul le
+noyau d'une guilde peut remonter plus loin. Un raid compte une fois son heure passée. Décalé, c'est toujours
+le même raid : il compte une seule fois, à sa date actuelle, et ses copies à d'autres dates sont ignorées.
+Les chiffres viennent de la copie prise à l'heure du raid ; demander un bilan copie d'abord les raids tout
+juste passés. Un raid annulé, même après son heure, ne compte que dans les annulés, eux-mêmes compris dans
+les prévus. On compte par joueur, d'après les inscrits présents : l'app ne sait pas qui est venu.
+
+L'activité d'une guilde est visible par tous ses membres actuels, quel que soit leur rang ; pour les autres,
+404 `not_found`. Un raid compte pour la guilde à laquelle il était réservé à son heure, un raid ouvert pour
+aucune. `raids` compte ceux qui n'ont pas été annulés ; la suite ne porte que sur eux. `average` est la
+moyenne, raid par raid, des inscrits présents rapportés à la taille du raid ; elle dépasse 1 quand ils sont
+plus nombreux que les places. `shortages` compte les raids qui avaient moins de tanks, ou de soigneurs, que
+le minimum de `raids/rules.ts`.
+
+`core.members` nomme les membres actuels inscrits présents au moins 3 des 4 dernières semaines où la guilde a
+eu un raid non annulé, même plus anciennes que le bilan ; `core.since` est le mercredi qui ouvre la plus
+ancienne. `core` est null si `raids` vaut 0, la guilde étant à l'arrêt, ou si elle n'a pas encore eu 4 de ces
+semaines : `raidWeeks` dit combien elle en a eu, 4 au plus. C'est le seul détail par joueur : ni désistement,
+ni absence, ni taux, ni classement.
+
+L'activité d'un joueur n'est donnée qu'à lui, pas à ses officiers. Elle compte les raids non annulés où il
+était inscrit présent, toutes guildes et raids ouverts compris. Un personnage effacé reste compté, sous sa
+classe. `placed` ne porte que sur les raids dont les groupes étaient publiés à leur heure : le joueur
+découvrirait sinon un brouillon. `lateWithdrawals` compte les raids où il était inscrit présent à un moment
+des 24 heures d'avant, et absent ou retiré à l'heure dite. Un raid passé à sa date actuelle moins de 24
+heures avant elle n'en donne aucun : la nouvelle date ne va pas forcément au joueur, ou il avait prévenu à
+temps pour l'ancienne. Créer un raid aussi tard, ou changer alors son statut ou sa publication, n'est pas le
+décaler. Les raids antérieurs à l'historique sont copiés dans leur état du moment, et leurs désistements sont
+inconnus.
 
 **Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à
 son joueur, aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres,

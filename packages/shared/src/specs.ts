@@ -1,3 +1,4 @@
+import type { Specialization } from './characters.ts';
 import type { Role } from './wow.ts';
 
 interface Spec {
@@ -54,3 +55,10 @@ export const specName = (id: string): string =>
 /** Choix d'un personnage à l'inscription. */
 export const specsOf = (classId: number): SpecId[] =>
   SPEC_IDS.filter((id) => SPECS[id].classId === classId);
+
+/**
+ * Arbre principal de la spécialisation active ; null sans aucun point de talent. Hors des schémas, pour ne
+ * pas charger Zod dans le front.
+ */
+export const mainTree = (specializations: Specialization[]) =>
+  specializations.find((s) => s.isActive)?.trees[0] ?? null;
