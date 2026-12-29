@@ -5,6 +5,7 @@ import {
   type ItemDetails,
   type Profession,
   type Specialization,
+  type Statistics,
 } from '@frp/shared';
 import { z } from 'zod';
 import { professionName } from './professions.ts';
@@ -75,6 +76,7 @@ export interface BlizzardSheet {
   /** null si Blizzard ne les a pas donnés cette fois, à ne pas confondre avec une liste vide. */
   specializations: Specialization[] | null;
   professions: Profession[] | null;
+  statistics: Statistics | null;
 }
 
 /** Un objet, quel que soit son porteur ; null pour ce que Blizzard ne publie pas. */
@@ -92,7 +94,7 @@ export interface BlizzardClient {
   accountCharacters(userToken: string): Promise<CharacterList>;
   /** null si le personnage est introuvable : niveau < 10, jamais déconnecté, partage désactivé, ou à tort. */
   character(slug: string): Promise<BlizzardCharacter | null>;
-  /** Équipement, spécialisations et métiers ; null dans les mêmes cas que `character`. */
+  /** Équipement, spécialisations, métiers et statistiques ; null dans les mêmes cas que `character`. */
   sheet(slug: string): Promise<BlizzardSheet | null>;
   /** Tous les membres, même sans fiche. */
   guildMembers(slug: string): Promise<GuildMemberList | null>;
@@ -226,6 +228,55 @@ const learned = z
   .nullish();
 const professions = z.object({ primaries: learned, secondaries: learned });
 
+/** `base` ne compte pas l'équipement, et déborde parfois sous l'effet d'un malus. */
+const total = z.object({ effective: z.number() }).transform((value) => value.effective);
+const percent = z.object({ value: z.number() }).transform(({ value }) => value);
+/** Maîtrise, polyvalence et autres statistiques absentes de Forever, toujours nulles, n'y sont pas. */
+const totals = z.object({
+  health: z.number(),
+  power: z.number(),
+  power_type: named,
+  strength: total,
+  agility: total,
+  stamina: total,
+  intellect: total,
+  spirit: total,
+  armor: total,
+  defense: total,
+  dodge: percent,
+  parry: percent,
+  block: percent,
+  main_hand_damage_min: z.number(),
+  main_hand_damage_max: z.number(),
+  off_hand_damage_min: z.number(),
+  off_hand_damage_max: z.number(),
+  attack_power: z.number(),
+  melee_hit: percent,
+  melee_crit: percent,
+  melee_haste: percent,
+  expertise: z.number(),
+  ranged_damage_min: z.number(),
+  ranged_damage_max: z.number(),
+  ranged_attack_power: z.number(),
+  ranged_hit: percent,
+  ranged_crit: percent,
+  ranged_haste: percent,
+  spell_power: z.number(),
+  spell_healing: z.number(),
+  spell_penetration: z.number(),
+  spell_hit: percent,
+  spell_crit: percent,
+  spell_haste: percent,
+  mana_regen: z.number(),
+  mana_regen_combat: z.number(),
+  fire_resistance: total,
+  nature_resistance: total,
+  frost_resistance: total,
+  shadow_resistance: total,
+  arcane_resistance: total,
+});
+const MANA = 0;
+
 const itemLevel = z.object({ level: z.number() });
 const itemMedia = z.object({ assets: z.array(z.object({ key: z.string(), value: z.string() })) });
 
@@ -328,6 +379,61 @@ function toProfessions(body: z.infer<typeof professions>): Profession[] {
       ];
     });
   return [...read(body.primaries, true), ...read(body.secondaries, false)];
+}
+
+/** Sans arme, Blizzard donne des dégâts à mains nues, qui ne varient pas. */
+const toDamage = (min: number, max: number) => (max > min ? { min, max } : null);
+
+function toStatistics(s: z.infer<typeof totals>): Statistics {
+  const { health, strength, agility, stamina, intellect, spirit } = s;
+  const { armor, defense, dodge, parry, block } = s;
+  return {
+    health,
+    resource: { name: s.power_type.name ?? 'Ressource', max: s.power },
+    strength,
+    agility,
+    stamina,
+    intellect,
+    spirit,
+    armor,
+    defense,
+    dodge,
+    parry,
+    block,
+    melee: {
+      mainHand: toDamage(s.main_hand_damage_min, s.main_hand_damage_max),
+      offHand: toDamage(s.off_hand_damage_min, s.off_hand_damage_max),
+      attackPower: s.attack_power,
+      hit: s.melee_hit,
+      crit: s.melee_crit,
+      haste: s.melee_haste,
+      expertise: s.expertise,
+    },
+    ranged: {
+      weapon: toDamage(s.ranged_damage_min, s.ranged_damage_max),
+      attackPower: s.ranged_attack_power,
+      hit: s.ranged_hit,
+      crit: s.ranged_crit,
+      haste: s.ranged_haste,
+    },
+    spells: {
+      power: s.spell_power,
+      healing: s.spell_healing,
+      hit: s.spell_hit,
+      crit: s.spell_crit,
+      haste: s.spell_haste,
+      penetration: s.spell_penetration,
+    },
+    manaRegen:
+      s.power_type.id === MANA ? { resting: s.mana_regen, casting: s.mana_regen_combat } : null,
+    resistances: {
+      fire: s.fire_resistance,
+      nature: s.nature_resistance,
+      frost: s.frost_resistance,
+      shadow: s.shadow_resistance,
+      arcane: s.arcane_resistance,
+    },
+  };
 }
 
 export interface BlizzardOptions {
@@ -525,15 +631,17 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
       const part = (name: string) =>
         get(`/profile/wow/character/${encodeURIComponent(slug)}/${name}`, 'profile-forever');
       // Seul l'équipement est indispensable : le reste, illisible ou en panne, manque pour cette fois.
-      const [worn, specialized, trained] = await Promise.all([
+      const [worn, specialized, trained, totalled] = await Promise.all([
         part('equipment'),
         part('specializations').catch(() => null),
         part('professions').catch(() => null),
+        part('statistics').catch(() => null),
       ]);
       if (!worn) return null;
       const list = z.object({ equipped_items: z.array(z.unknown()).default([]) }).parse(worn);
       const talented = read('spécialisations', talents, specialized);
       const skilled = read('métiers', professions, trained);
+      const statistics = read('statistiques', totals, totalled);
       return {
         equipment: list.equipped_items.flatMap((entry) => {
           const piece = read('équipement', equipped, entry);
@@ -544,6 +652,7 @@ export function createBlizzardClient(options: BlizzardOptions): BlizzardClient {
         }),
         specializations: talented && toSpecializations(talented),
         professions: skilled && toProfessions(skilled),
+        statistics: statistics && toStatistics(statistics),
       };
     },
 

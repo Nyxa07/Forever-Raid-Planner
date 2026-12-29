@@ -32,12 +32,14 @@ export async function refreshCharacter(
   const sheet = upToDate ? known : await blizzard.sheet(slug);
   if (!sheet) return true;
   await loadItems(db, blizzard, sheet.equipment, now());
-  const { equipment, specializations, professions } = sheet;
+  const { equipment, specializations, professions, statistics } = sheet;
   const values = {
     equipment,
     specializations: specializations ?? known?.specializations ?? [],
     professions: professions ?? known?.professions ?? [],
-    complete: specializations !== null && professions !== null,
+    statistics: statistics ?? known?.statistics ?? null,
+    // Non relue, elle le reste : d'avant les statistiques, elle les attend sans qu'on les redemande.
+    complete: upToDate || (specializations !== null && professions !== null && statistics !== null),
     lastPlayedAt,
     checkedAt: now(),
   };

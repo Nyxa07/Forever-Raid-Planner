@@ -2,7 +2,7 @@ import type { CharacterSheet, RaidDetail } from '@frp/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { BlizzardSheet } from '../src/blizzard/client.ts';
-import { characters } from '../src/db/schema.ts';
+import { characters, sheets } from '../src/db/schema.ts';
 import {
   character,
   fakeBlizzard,
@@ -10,6 +10,7 @@ import {
   type Player,
   RIVAUX,
   raidInput,
+  STATISTICS,
   setup,
   sheet,
   VEILLEURS,
@@ -80,6 +81,12 @@ describe("fiche d'un personnage", () => {
     bnet.sheet = async () => worn;
     expect((await read(me, 1)).equipment.items[0]?.details).toEqual(details);
     expect((await me.call('GET', '/api/guilds')).body).not.toContain('Force');
+  });
+
+  it('donne les statistiques totales, que la page de guilde ne reçoit pas', async () => {
+    const { me, read } = await setupSheets();
+    expect((await read(me, 1)).statistics).toEqual(STATISTICS);
+    expect((await me.call('GET', '/api/guilds')).body).not.toContain('manaRegen');
   });
 
   it('dit à son joueur, pour s’inscrire, la spécialisation jouée en dernier', async () => {
@@ -245,6 +252,42 @@ describe('requêtes à Blizzard', () => {
     clock.now = new Date('2027-01-10T15:00:00Z');
     await open(me, 1);
     expect(calls).toEqual(['fiche perso1-test']);
+  });
+
+  it('garde les statistiques connues quand Blizzard ne les donne pas, puis les redemande', async () => {
+    const { bnet, calls, clock, me, open, read } = await setupSheets();
+    await open(me, 1);
+    clock.now = new Date('2027-01-10T13:00:00Z');
+    bnet.lastPlayedAt = new Date('2027-01-10T12:45:00Z');
+    bnet.sheet = async () => sheet(['HEAD:70'], { statistics: null });
+    expect(await read(me, 1)).toMatchObject({
+      equipment: { averageItemLevel: 70 },
+      statistics: STATISTICS,
+    });
+
+    clock.now = new Date('2027-01-10T14:00:00Z');
+    bnet.sheet = async () => sheet(['HEAD:70'], { statistics: { ...STATISTICS, health: 3300 } });
+    expect((await read(me, 1)).statistics?.health).toBe(3300);
+    calls.length = 0;
+    clock.now = new Date('2027-01-10T15:00:00Z');
+    await open(me, 1);
+    expect(calls).toEqual(['fiche perso1-test']);
+  });
+
+  it("attend la prochaine partie pour compléter une fiche d'avant les statistiques", async () => {
+    const { bnet, calls, clock, db, me, open, read } = await setupSheets();
+    await open(me, 1);
+    db.update(sheets).set({ statistics: null }).run();
+    calls.length = 0;
+    for (const hour of [13, 14]) {
+      clock.now = new Date(`2027-01-10T${hour}:00:00Z`);
+      expect((await read(me, 1)).statistics).toBeNull();
+    }
+    expect(calls).toEqual(['fiche perso1-test', 'fiche perso1-test']);
+
+    clock.now = new Date('2027-01-10T15:00:00Z');
+    bnet.lastPlayedAt = new Date('2027-01-10T14:30:00Z');
+    expect((await read(me, 1)).statistics).toEqual(STATISTICS);
   });
 
   it('montre la dernière fiche connue pendant une panne', async () => {

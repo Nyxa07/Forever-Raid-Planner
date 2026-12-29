@@ -1,4 +1,11 @@
-import type { ItemDetails, RaidDetail, RaidInput, Roster, SignupInput } from '@frp/shared';
+import type {
+  ItemDetails,
+  RaidDetail,
+  RaidInput,
+  Roster,
+  SignupInput,
+  Statistics,
+} from '@frp/shared';
 import { buildApp } from '../src/app.ts';
 import type {
   BlizzardCharacter,
@@ -48,6 +55,35 @@ export const NO_DETAILS: ItemDetails = {
   requirements: [],
 };
 
+/** Statistiques d'un mage quelconque. */
+export const STATISTICS: Statistics = {
+  health: 3175,
+  resource: { name: 'Mana', max: 4681 },
+  strength: 25,
+  agility: 45,
+  stamina: 139,
+  intellect: 235,
+  spirit: 188,
+  armor: 761,
+  defense: 288,
+  dodge: 5.03,
+  parry: 0,
+  block: 0,
+  melee: {
+    mainHand: { min: 22.4, max: 40.4 },
+    offHand: null,
+    attackPower: 15,
+    hit: 0.9,
+    crit: 3.41,
+    haste: 0,
+    expertise: 0,
+  },
+  ranged: { weapon: { min: 72.5, max: 135 }, attackPower: 0, hit: 0.9, crit: 8.01, haste: 0 },
+  spells: { power: 247, healing: 247, hit: 6.9, crit: 6.65, haste: 0, penetration: 15 },
+  manaRegen: { resting: 148, casting: 0 },
+  resistances: { fire: 0, nature: 0, frost: 25, shadow: 0, arcane: 0 },
+};
+
 /** Fiche dont chaque pièce est « EMPLACEMENT:identifiant d'objet ». */
 export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): BlizzardSheet => ({
   equipment: pieces.map((piece) => {
@@ -65,6 +101,7 @@ export const sheet = (pieces: string[], over: Partial<BlizzardSheet> = {}): Bliz
   }),
   specializations: [],
   professions: [],
+  statistics: STATISTICS,
   ...over,
 });
 

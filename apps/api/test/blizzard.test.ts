@@ -28,6 +28,68 @@ function clientFor(routes: Record<string, unknown>) {
   return { client, calls, warnings };
 }
 
+/** Une caractéristique, puis un pourcentage, tels que Blizzard les décrit. */
+const total = (effective: number, base = 0) => ({ base, effective });
+const percent = (value: number) => ({ rating_bonus: 0, value, rating_normalized: 0 });
+
+/** Réponse réelle d'un guerrier Protection, sans arme en main gauche. */
+const WARRIOR_STATISTICS = {
+  health: 8114,
+  power: 100,
+  power_type: { name: 'Rage', id: 1 },
+  speed: percent(0),
+  strength: total(293, 120),
+  agility: total(141, 80),
+  intellect: total(30, 30),
+  stamina: total(447, 110),
+  melee_crit: percent(15.09),
+  melee_haste: percent(0),
+  mastery: percent(0),
+  bonus_armor: 130,
+  lifesteal: percent(0),
+  versatility: 0,
+  avoidance: percent(0),
+  attack_power: 774,
+  main_hand_damage_min: 220.69144,
+  main_hand_damage_max: 296.59143,
+  main_hand_speed: 2.2,
+  main_hand_dps: 117.56428,
+  off_hand_damage_min: 0,
+  off_hand_damage_max: 0,
+  off_hand_speed: 2,
+  off_hand_dps: 0,
+  spell_power: 0,
+  spell_penetration: 0,
+  spell_crit: percent(3),
+  mana_regen: 0,
+  mana_regen_combat: 0,
+  armor: total(7448, 130),
+  dodge: percent(11.981247),
+  parry: percent(13),
+  block: percent(13),
+  ranged_crit: percent(6.05),
+  ranged_haste: percent(0),
+  spell_haste: percent(0),
+  spirit: total(49, 45),
+  defense: total(375, 300),
+  fire_resistance: total(13, 13),
+  shadow_resistance: total(0),
+  nature_resistance: total(43, 43),
+  arcane_resistance: total(0),
+  frost_resistance: total(0),
+  ranged_attack_power: 350,
+  ranged_damage_min: 226.25,
+  ranged_damage_max: 293.25,
+  expertise: 4.9,
+  off_hand_expertise: 4.9,
+  armor_penetration: 0,
+  spell_healing: 0,
+  melee_hit: percent(6.2),
+  off_hand_hit: percent(6.2),
+  ranged_hit: percent(6.2),
+  spell_hit: percent(6.2),
+};
+
 const listed = {
   id: 42,
   name: 'Sédexus',
@@ -192,13 +254,15 @@ describe('client Blizzard', () => {
         { name: 'Jewels', level: 1, maxLevel: 300, isPrimary: true },
         { name: 'Pêche', level: 300, maxLevel: 300, isPrimary: false },
       ],
+      statistics: null,
     });
   });
 
-  it("montre l'équipement même sans spécialisations ni métiers, et rien sans équipement", async () => {
+  it("montre l'équipement même sans le reste, et rien sans équipement", async () => {
     const { client, warnings } = clientFor({
       '/profile/wow/character/a-b/equipment': { equipped_items: [] },
       '/profile/wow/character/a-b/professions': { primaries: 'autre format' },
+      '/profile/wow/character/a-b/statistics': 500,
       '/profile/wow/character/sans-stuff/professions': { primaries: [] },
     });
     // null, et non une liste vide : l'app garde alors ce qu'elle connaissait.
@@ -206,9 +270,71 @@ describe('client Blizzard', () => {
       equipment: [],
       specializations: null,
       professions: null,
+      statistics: null,
     });
     expect(warnings).toEqual(['Réponse Blizzard au format inattendu : métiers (primaries)']);
     expect(await client.sheet('sans-stuff')).toBeNull();
+  });
+
+  it('lit les statistiques totales, sans celles que Forever ignore', async () => {
+    const { client } = clientFor({
+      '/profile/wow/character/a-b/equipment': { equipped_items: [] },
+      '/profile/wow/character/a-b/statistics': WARRIOR_STATISTICS,
+    });
+    expect((await client.sheet('a-b'))?.statistics).toEqual({
+      health: 8114,
+      resource: { name: 'Rage', max: 100 },
+      strength: 293,
+      agility: 141,
+      stamina: 447,
+      intellect: 30,
+      spirit: 49,
+      armor: 7448,
+      defense: 375,
+      dodge: 11.981247,
+      parry: 13,
+      block: 13,
+      melee: {
+        mainHand: { min: 220.69144, max: 296.59143 },
+        offHand: null,
+        attackPower: 774,
+        hit: 6.2,
+        crit: 15.09,
+        haste: 0,
+        expertise: 4.9,
+      },
+      ranged: {
+        weapon: { min: 226.25, max: 293.25 },
+        attackPower: 350,
+        hit: 6.2,
+        crit: 6.05,
+        haste: 0,
+      },
+      spells: { power: 0, healing: 0, hit: 6.2, crit: 3, haste: 0, penetration: 0 },
+      manaRegen: null,
+      resistances: { fire: 13, nature: 43, frost: 0, shadow: 0, arcane: 0 },
+    });
+  });
+
+  it('ne lit de mana que chez qui en a, et de dégâts que là où il y a une arme', async () => {
+    const { client } = clientFor({
+      '/profile/wow/character/a-b/equipment': { equipped_items: [] },
+      '/profile/wow/character/a-b/statistics': {
+        ...WARRIOR_STATISTICS,
+        power: 6018,
+        power_type: { name: 'Mana', id: 0 },
+        mana_regen: 219,
+        mana_regen_combat: 115,
+        // Les poings, que Blizzard compte faute d'arme.
+        off_hand_damage_min: 56.21,
+        off_hand_damage_max: 56.21,
+      },
+    });
+    expect((await client.sheet('a-b'))?.statistics).toMatchObject({
+      resource: { name: 'Mana', max: 6018 },
+      manaRegen: { resting: 219, casting: 115 },
+      melee: { offHand: null },
+    });
   });
 
   /** Lit les détails d'une seule pièce, décrite comme le fait Blizzard. */

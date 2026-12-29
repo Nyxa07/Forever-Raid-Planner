@@ -19,3 +19,12 @@ export const QUALITIES: Record<string, { label: string; color: string }> = {
   ARTIFACT: { label: 'Artéfact', color: '#E6CC80' },
   HEIRLOOM: { label: 'Héritage', color: '#00CCFF' },
 };
+
+/** Écoles de magie, dans leur couleur en jeu, indexées comme les résistances de `lib/statistics.ts`. */
+export const RESISTANCE_COLORS: Record<string, string> = {
+  fire: '#FF8000',
+  nature: '#4DFF4D',
+  frost: '#80FFFF',
+  shadow: '#8080FF',
+  arcane: '#FF80FF',
+};

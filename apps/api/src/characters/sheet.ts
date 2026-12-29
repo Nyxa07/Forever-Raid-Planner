@@ -43,6 +43,7 @@ function readSheet(db: DbOrTx, characterId: number): CharacterSheet | null {
     equipment: toEquipment(sheet.equipment, findItems(db, sheet.equipment)),
     specializations: sheet.specializations,
     professions: sheet.professions,
+    statistics: sheet.statistics,
     lastPlayedAt: sheet.lastPlayedAt?.toISOString() ?? null,
     checkedAt: sheet.checkedAt.toISOString(),
   };

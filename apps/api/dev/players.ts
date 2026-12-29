@@ -1,4 +1,11 @@
-import { type Attendance, type ItemDetails, SPECS, type SpecId } from '@frp/shared';
+import {
+  type Attendance,
+  type ItemDetails,
+  type Role,
+  SPECS,
+  type SpecId,
+  type Statistics,
+} from '@frp/shared';
 import type {
   BlizzardCharacter,
   BlizzardGuild,
@@ -345,8 +352,75 @@ const CHOSEN_TREES = new Map(
 
 const PROFESSIONS = ['Forge', 'Alchimie', 'Couture', 'Minage', 'Herboristerie', 'Enchantement'];
 
+const RESOURCES: Record<number, string> = { 1: 'Rage', 4: 'Énergie' };
+const HUNTER = 3;
+
+/** Statistiques plausibles pour ce rôle, plus ou moins bonnes selon l'identifiant du personnage. */
+function statisticsOf({ id, classId, level }: BlizzardCharacter, role: Role): Statistics {
+  const quality = (level / 60) * (0.9 + (-id % 5) / 20);
+  const scaled = (value: number) => Math.round(value * quality);
+  const percent = (value: number) => Math.round(value * quality * 100) / 100;
+  const damage = (min: number, max: number) => ({ min: scaled(min), max: scaled(max) });
+  const isTank = role === 'tank';
+  const isMelee = isTank || role === 'melee';
+  const isHunter = classId === HUNTER;
+  const isCaster = !isMelee && !isHunter;
+  const resource = RESOURCES[classId];
+  return {
+    health: scaled(isTank ? 7400 : isMelee ? 4800 : 4000),
+    resource: resource
+      ? { name: resource, max: 100 }
+      : { name: 'Mana', max: scaled(isCaster ? 5800 : 3200) },
+    strength: scaled(isMelee ? 260 : 40),
+    agility: scaled(isHunter ? 340 : isMelee ? 150 : 45),
+    stamina: scaled(isTank ? 400 : 190),
+    intellect: scaled(isCaster ? 290 : 70),
+    spirit: scaled(role === 'healer' ? 270 : 80),
+    armor: scaled(isTank ? 7300 : isMelee ? 3200 : 900),
+    defense: isTank ? 300 + scaled(65) : level * 5,
+    dodge: percent(isTank ? 12 : 6),
+    parry: isMelee ? percent(isTank ? 13 : 5) : 0,
+    block: isTank ? percent(13) : 0,
+    melee: {
+      mainHand: damage(210, 290),
+      offHand: role === 'melee' && id % 2 === 0 ? damage(100, 140) : null,
+      attackPower: scaled(isMelee ? 780 : 120),
+      hit: percent(isMelee ? 7.4 : 1),
+      crit: percent(isMelee ? 17 : 4),
+      haste: 0,
+      expertise: isMelee ? percent(3.6) : 0,
+    },
+    ranged: {
+      weapon: isHunter ? damage(420, 470) : null,
+      attackPower: isHunter ? scaled(1150) : 0,
+      hit: percent(isHunter ? 6.8 : 1),
+      crit: percent(isHunter ? 19 : 4),
+      haste: isHunter ? 15 : 0,
+    },
+    spells: {
+      power: isCaster ? scaled(role === 'healer' ? 230 : 380) : 0,
+      healing: isCaster ? scaled(role === 'healer' ? 720 : 380) : 0,
+      hit: percent(isCaster ? 5 : 1),
+      crit: percent(isCaster ? 9 : 3),
+      haste: 0,
+      penetration: role === 'ranged' && isCaster ? 10 : 0,
+    },
+    manaRegen: resource
+      ? null
+      : { resting: scaled(isCaster ? 210 : 90), casting: role === 'healer' ? scaled(115) : 0 },
+    resistances: {
+      fire: scaled(isTank ? 60 : 13),
+      nature: scaled(23),
+      frost: 0,
+      shadow: scaled(8),
+      arcane: 0,
+    },
+  };
+}
+
 /** Fiche tirée de l'identifiant du personnage : variée, mais toujours la même pour chacun. */
-export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardSheet {
+export function sheetOf(character: BlizzardCharacter): BlizzardSheet {
+  const { id, classId, level } = character;
   const trees = treesOf(classId);
   const tree = (index: number, points: number) => {
     const [treeId, name] = trees[index % trees.length] ?? [0, '?'];
@@ -355,6 +429,7 @@ export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardShee
   // Un joueur inscrit a joué en dernier la spécialisation qu'il a choisie.
   const chosen = trees.findIndex(([treeId]) => treeId === CHOSEN_TREES.get(id));
   const active = chosen === -1 ? -id : chosen;
+  const role = Object.values(SPECS).find(({ treeId }) => treeId === tree(active, 0).id)?.role;
   const specialization = (isActive: boolean, main: number) => ({
     isActive,
     trees: [
@@ -392,6 +467,7 @@ export function sheetOf({ id, classId, level }: BlizzardCharacter): BlizzardShee
       profession(-id + 1),
       { name: 'Cuisine', level: level * 3, maxLevel: 300, isPrimary: false },
     ],
+    statistics: role ? statisticsOf(character, role) : null,
   };
 }
 

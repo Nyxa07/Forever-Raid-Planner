@@ -5,12 +5,14 @@ import {
   type Specialization,
 } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { sheetQuery } from '../../lib/characters.ts';
 import { averageLabel, piecesLabel } from '../../lib/gear.ts';
+import { type StatisticGroupId, viewStatistics } from '../../lib/statistics.ts';
 import { Panel } from '../Panel.tsx';
 import { ClassName, LoadState } from '../ui.tsx';
 import { EquipmentList } from './EquipmentList.tsx';
+import { StatisticList } from './StatisticList.tsx';
 
 /** Fiche d'un personnage : le sien, celui d'un camarade de guilde ou d'un inscrit à son raid. */
 export function CharacterPanel({
@@ -21,19 +23,38 @@ export function CharacterPanel({
   onClose: () => void;
 }) {
   const query = useQuery(sheetQuery(character.id));
+  /** Gardés ici, hors du contenu : ils restent dépliés d'un personnage à l'autre. */
+  const [openGroups, setOpenGroups] = useState<StatisticGroupId[]>([]);
+  const toggleGroup = (id: StatisticGroupId) =>
+    setOpenGroups((open) =>
+      open.includes(id) ? open.filter((other) => other !== id) : [...open, id],
+    );
   return (
     <Panel
       subject={character.id}
       title={<ClassName classId={character.classId}>{character.fullName}</ClassName>}
       onClose={onClose}
     >
-      {query.data ? <Sheet sheet={query.data} /> : <LoadState query={query} />}
+      {query.data ? (
+        <Sheet sheet={query.data} openGroups={openGroups} onToggleGroup={toggleGroup} />
+      ) : (
+        <LoadState query={query} />
+      )}
     </Panel>
   );
 }
 
-function Sheet({ sheet }: { sheet: CharacterSheet }) {
+function Sheet({
+  sheet,
+  openGroups,
+  onToggleGroup,
+}: {
+  sheet: CharacterSheet;
+  openGroups: StatisticGroupId[];
+  onToggleGroup: (id: StatisticGroupId) => void;
+}) {
   const { character, equipment, specializations, professions, lastPlayedAt, checkedAt } = sheet;
+  const statistics = viewStatistics(sheet);
   const { className, raceName, level, guild } = character;
   return (
     <>
@@ -48,6 +69,11 @@ function Sheet({ sheet }: { sheet: CharacterSheet }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: la liste ne change jamais d'ordre
             <SpecializationRow key={index} specialization={specialization} />
           ))}
+        </Part>
+      )}
+      {statistics && (
+        <Part title="Statistiques">
+          <StatisticList statistics={statistics} openGroups={openGroups} onToggle={onToggleGroup} />
         </Part>
       )}
       {professions.length > 0 && (

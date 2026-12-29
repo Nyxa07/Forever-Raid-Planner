@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { QUALITIES } from '../../lib/colors.ts';
 import { useMediaQuery } from '../../lib/useMediaQuery.ts';
+import { Chevron } from '../ui.tsx';
 import { ItemDetails } from './ItemDetails.tsx';
 
 /**
@@ -103,7 +104,7 @@ function ItemRow({
               </span>
             ))}
         </span>
-        <Chevron className={hasTooltip ? 'rotate-90' : isOpen ? 'rotate-180' : ''} />
+        <Chevron className={`mt-3 ${hasTooltip ? 'rotate-90' : isOpen ? 'rotate-180' : ''}`} />
       </button>
       {isUnfolded && (
         <div
@@ -183,17 +184,5 @@ function Tooltip({
         {children}
       </div>
     </div>
-  );
-}
-
-function Chevron({ className }: { className: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className={`mt-3 size-4 shrink-0 fill-none stroke-muted/60 stroke-2 ${className}`}
-    >
-      <path d="m4 6 4 4 4-4" />
-    </svg>
   );
 }

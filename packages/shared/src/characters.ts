@@ -125,12 +125,58 @@ export const professionSchema = z.object({
 });
 export type Profession = z.infer<typeof professionSchema>;
 
+/** Dégâts d'un coup d'arme ; null sans arme. */
+const damageSchema = z.object({ min: z.number(), max: z.number() }).nullable();
+/** Toucher, critique, hâte et expertise sont des pourcentages, comme esquive, parade et blocage. */
+const attackSchema = z.object({ hit: z.number(), crit: z.number(), haste: z.number() });
+
+/** Statistiques totales d'un personnage à sa dernière déconnexion, buffs et malus du moment compris. */
+export const statisticsSchema = z.object({
+  health: z.number(),
+  /** Mana, rage ou énergie. */
+  resource: z.object({ name: z.string(), max: z.number() }),
+  strength: z.number(),
+  agility: z.number(),
+  stamina: z.number(),
+  intellect: z.number(),
+  spirit: z.number(),
+  armor: z.number(),
+  defense: z.number(),
+  dodge: z.number(),
+  parry: z.number(),
+  block: z.number(),
+  melee: attackSchema.extend({
+    mainHand: damageSchema,
+    offHand: damageSchema,
+    attackPower: z.number(),
+    expertise: z.number(),
+  }),
+  ranged: attackSchema.extend({ weapon: damageSchema, attackPower: z.number() }),
+  spells: attackSchema.extend({
+    power: z.number(),
+    healing: z.number(),
+    penetration: z.number(),
+  }),
+  /** Toutes les 5 secondes, au repos ou en incantant ; null pour qui n'utilise pas de mana. */
+  manaRegen: z.object({ resting: z.number(), casting: z.number() }).nullable(),
+  resistances: z.object({
+    fire: z.number(),
+    nature: z.number(),
+    frost: z.number(),
+    shadow: z.number(),
+    arcane: z.number(),
+  }),
+});
+export type Statistics = z.infer<typeof statisticsSchema>;
+
 /** Fiche détaillée d'un personnage. */
 export const characterSheetSchema = z.object({
   character: characterSchema,
   equipment: equipmentSchema,
   specializations: z.array(specializationSchema),
   professions: z.array(professionSchema),
+  /** null tant que Blizzard ne les a pas données. */
+  statistics: statisticsSchema.nullable(),
   /** Blizzard met la fiche à jour quand le joueur se déconnecte du jeu. */
   lastPlayedAt: z.iso.datetime().nullable(),
   /** Dernière fois que Blizzard a confirmé la fiche ; elle peut dater, s'il est en panne. */

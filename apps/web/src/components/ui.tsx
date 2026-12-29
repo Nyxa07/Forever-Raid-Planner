@@ -97,3 +97,16 @@ export function ClassName({ classId, children }: { classId: number; children: Re
     </span>
   );
 }
+
+/** Vers le bas ; à tourner selon ce qu'il annonce. */
+export function Chevron({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className={`size-4 shrink-0 fill-none stroke-muted/60 stroke-2 ${className}`}
+    >
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  );
+}

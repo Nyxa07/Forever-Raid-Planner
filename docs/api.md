@@ -101,7 +101,7 @@ remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
 
-**Fiches.** Équipement, spécialisations et métiers. La fiche d'un personnage se montre à son joueur,
+**Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à son joueur,
 aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres, 404
 `not_found`. Dans un raid, `sheetVisible` le dit pour chaque inscrit. Un personnage n'a pas de fiche
 avant le niveau 10 et une première déconnexion du jeu : 404 `sheet_unavailable`. Une fiche de plus de
@@ -121,3 +121,10 @@ restrictions, emplacement et type, arme, armure, statistiques, effets, ensemble,
 Ce sont les textes de Blizzard, déjà en français et affichables tels quels, lus avec l'équipement sans
 requête de plus. Ce qu'il ne donne pas vaut null ou une liste vide, et ne s'affiche pas. WoWSims ne le
 complète pas : il ignore les statistiques aléatoires de la pièce portée.
+
+**Statistiques.** `statistics` donne, sur la fiche seulement, les totaux de la feuille de personnage du
+jeu : la valeur finale, équipement compris. Ils datent de la dernière déconnexion et comptent les effets
+alors actifs, sans que Blizzard dise lesquels : un joueur qui sort sous le mal de résurrection paraît très
+affaibli. null tant que Blizzard n'en a donné aucune ; une fiche enregistrée avant que l'app ne les lise
+les reçoit après la prochaine partie du joueur. Toucher, critique, hâte, expertise, esquive, parade et
+blocage sont des pourcentages. Les dégâts valent null sans arme, et `manaRegen` pour qui n'a pas de mana.

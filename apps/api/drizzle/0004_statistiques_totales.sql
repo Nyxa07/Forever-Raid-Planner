@@ -1,0 +1,1 @@
+ALTER TABLE `sheets` ADD `statistics` text;

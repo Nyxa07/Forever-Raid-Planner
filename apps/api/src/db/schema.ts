@@ -6,6 +6,7 @@ import type {
   RaidStatus,
   SpecId,
   Specialization,
+  Statistics,
 } from '@frp/shared';
 import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
@@ -79,9 +80,9 @@ export const characters = sqliteTable(
 );
 
 /**
- * Équipement, spécialisations et métiers d'un personnage. Changer la forme d'une de ces colonnes, ou
- * ce que l'app y lit, demande une migration qui vide la table et remet `guilds.synced_at` à NULL : tout
- * sera relu.
+ * Équipement, spécialisations, métiers et statistiques d'un personnage. Changer la forme d'une de ces
+ * colonnes, ou ce que l'app y lit, demande une migration qui vide la table et remet `guilds.synced_at` à
+ * NULL : tout sera relu.
  */
 export const sheets = sqliteTable('sheets', {
   characterId: integer('character_id')
@@ -90,6 +91,8 @@ export const sheets = sqliteTable('sheets', {
   equipment: text('equipment', { mode: 'json' }).$type<WornItem[]>().notNull(),
   specializations: text('specializations', { mode: 'json' }).$type<Specialization[]>().notNull(),
   professions: text('professions', { mode: 'json' }).$type<Profession[]>().notNull(),
+  /** null tant que Blizzard ne les a pas données, et jusqu'à la prochaine partie pour une fiche plus ancienne. */
+  statistics: text('statistics', { mode: 'json' }).$type<Statistics>(),
   /** Faux si Blizzard n'a pas donné une des parties : la fiche est à relire. */
   complete: integer('complete', { mode: 'boolean' }).notNull(),
   /** Dernière partie du joueur : tant qu'elle ne change pas, la fiche est à jour. */
