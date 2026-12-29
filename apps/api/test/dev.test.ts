@@ -1,6 +1,7 @@
 import type {
   Character,
   GuildActivity,
+  GuildDetail,
   PlayerActivity,
   RaidDetail,
   RaidSummary,
@@ -9,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withFictionalPlayers } from '../dev/blizzard.ts';
 import { loadDevConfig } from '../dev/config.ts';
-import { GUILD_GUESTS, PLAYERS, RECRUIT } from '../dev/players.ts';
+import { GUILD, GUILD_GUESTS, OTHER_GUILD, PLAYERS, RECRUIT } from '../dev/players.ts';
 import { devRoutes } from '../dev/routes.ts';
 import { seed } from '../dev/seed.ts';
 import { raids, users } from '../src/db/schema.ts';
@@ -52,6 +53,13 @@ describe('jeu de données fictif', () => {
     const elsewhere = db.select().from(raids).where(eq(raids.guildId, -2)).get();
     expect((await newcomer.call('GET', `/api/raids/${elsewhere?.id}`)).statusCode).toBe(403);
     expect(await listRaids(await loginAs('Étranger'))).toEqual([]);
+  });
+
+  it('a un joueur dans les deux guildes, pour passer de l’une à l’autre', async () => {
+    const { loginAs } = await setupDev();
+    const player = await loginAs('Griffes');
+    const guilds: GuildDetail[] = (await player.call('GET', '/api/guilds')).json();
+    expect(new Set(guilds.map(({ id }) => id))).toEqual(new Set([GUILD.id, OTHER_GUILD.id]));
   });
 
   it("donne à l'officier un raid à composer et un autre déjà réparti", async () => {
