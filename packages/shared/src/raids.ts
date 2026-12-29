@@ -77,6 +77,9 @@ export type RosterProposal = z.infer<typeof rosterProposalSchema>;
 
 export const publicationInputSchema = z.object({ published: z.boolean() });
 
+/** `postedAt` est celui lu par le client : un message publié entre-temps renvoie 409. */
+export const discordPostInputSchema = z.object({ postedAt: z.iso.datetime().nullable() });
+
 export const roleCountsSchema = z.record(z.enum(ROLES), z.number().int());
 
 export const raidSummarySchema = z.object({
@@ -105,6 +108,13 @@ export const raidDetailSchema = raidSummarySchema.extend({
   canTakeOver: z.boolean(),
   managers: z.array(z.object({ userId: z.number().int(), name: z.string(), isOwner: z.boolean() })),
   signups: z.array(signupSchema),
+  /** null pour qui ne peut pas l'y publier, ou si la guilde du raid n'est reliée à aucun Discord. */
+  discord: z
+    .object({
+      /** Dernier message publié ; null si le raid n'y a pas encore été annoncé. */
+      postedAt: z.iso.datetime().nullable(),
+    })
+    .nullable(),
   rosterPublished: z.boolean(),
   /** null pour un joueur tant que les groupes ne sont pas publiés. */
   roster: rosterSchema.extend({ version: z.number().int() }).nullable(),

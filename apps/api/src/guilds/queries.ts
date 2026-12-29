@@ -6,6 +6,7 @@ import type { DbOrTx } from '../db/index.ts';
 import { characters, guilds, sheets } from '../db/schema.ts';
 import { type GuildRights, guildRightsOf } from './rights.ts';
 import { isSyncing } from './sync.ts';
+import { webhookOf } from './webhook.ts';
 
 type SheetRow = typeof sheets.$inferSelect;
 
@@ -54,6 +55,7 @@ export function listGuilds(db: DbOrTx, userId: number): GuildDetail[] {
       name,
       syncing: isSyncing(db, id),
       ...rightsIn(id),
+      hasDiscord: webhookOf(db, id) !== null,
       members: rows
         .filter(({ character }) => character.guildId === id)
         .map(({ character, sheet }) => toMember(character, sheet)),

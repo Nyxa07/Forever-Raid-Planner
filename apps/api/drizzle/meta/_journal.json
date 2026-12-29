@@ -50,6 +50,13 @@
       "when": 1798537784166,
       "tag": "0006_personnage_copies",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798546628941,
+      "tag": "0007_webhook_discord",
+      "breakpoints": true
     }
   ]
 }

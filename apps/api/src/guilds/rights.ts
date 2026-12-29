@@ -48,6 +48,14 @@ export function guildRightsOf(db: DbOrTx, userId: number): Map<number, GuildRigh
   );
 }
 
+/** Ses droits dans la guilde s'il peut la configurer ; 404 s'il n'en est pas membre, 403 sinon. */
+export function requireConfigure(db: DbOrTx, guildId: number, userId: number): GuildRights {
+  const rights = guildRightsOf(db, userId).get(guildId);
+  if (!rights) throw notFound('Guilde');
+  if (!rights.canConfigure) throw forbidden('Ton rang ne te permet pas de configurer la guilde');
+  return rights;
+}
+
 /** Change les réglages d'une guilde, sans pouvoir s'en retirer le droit : le GM le garde donc toujours. */
 export function saveGuildSettings(
   db: DbOrTx,
@@ -56,10 +64,8 @@ export function saveGuildSettings(
   settings: GuildSettings,
 ) {
   db.transaction((tx) => {
-    const rights = guildRightsOf(tx, userId).get(guildId);
-    if (!rights) throw notFound('Guilde');
-    if (!rights.canConfigure) throw forbidden('Ton rang ne te permet pas de configurer la guilde');
-    if (rights.rank !== null && settings.settingsRank < rights.rank) {
+    const { rank } = requireConfigure(tx, guildId, userId);
+    if (rank !== null && settings.settingsRank < rank) {
       throw badRequest('own_rank', 'Tu ne peux pas te retirer le droit de configurer la guilde');
     }
     tx.insert(guildSettings)

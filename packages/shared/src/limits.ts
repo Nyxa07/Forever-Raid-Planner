@@ -7,6 +7,7 @@ export const LIMITS = {
   description: 1000,
   comment: 200,
   groupName: 40,
+  webhookUrl: 300,
   raidSize: { min: 5, max: 40 },
   /** Une guilde a dix rangs au plus, du GM (0) au dernier (9). */
   guildRank: 9,

@@ -25,6 +25,12 @@ privée par joueur permet d'en être plusieurs à la fois.
 La page de connexion propose alors aussi ce compte. Il garde ses vrais personnages, reçoit en plus un
 personnage de la guilde fictive, et gère une partie de ses raids.
 
+### Avec Discord
+
+Sur un serveur Discord à soi, créer un webhook (paramètres du serveur, Intégrations), puis coller son
+adresse dans les réglages de la guilde, connecté en Brisefer. Les raids qu'il gère proposent alors « Annoncer
+sur Discord ». Les messages partent vraiment, mais leur lien ne s'ouvre que sur cette machine.
+
 ### Données locales
 
 Elles sont dans `data/dev`, créées au premier lancement puis conservées. Pour repartir de données
@@ -78,6 +84,15 @@ n'est de la guilde.
 
 Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
 [WoWSims](https://github.com/wowsims/forever), simulateur libre sous licence MIT, lu une fois par jour.
+
+## Discord
+
+Ceux qui configurent une guilde peuvent la relier à un channel Discord, avec un webhook : il n'y a ni bot à
+inviter, ni variable à renseigner. Les gestionnaires d'un raid de la guilde peuvent alors l'y annoncer, puis
+relancer les joueurs. L'app ne lit rien sur Discord et ne notifie personne.
+
+L'adresse du webhook, qui suffit pour publier dans le channel, est gardée dans la base et donc dans ses
+copies. En cas de fuite, supprimer le webhook sur Discord.
 
 ## Historique des raids
 

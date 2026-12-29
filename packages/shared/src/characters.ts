@@ -192,6 +192,9 @@ export const guildSettingsSchema = z.object({
 });
 export type GuildSettings = z.infer<typeof guildSettingsSchema>;
 
+/** Adresse d'un webhook Discord. Secrète : l'API ne la rend jamais. */
+export const webhookInputSchema = z.object({ url: z.string().max(LIMITS.webhookUrl) });
+
 export const guildMemberSchema = characterSchema.omit({ guild: true }).extend({
   /** null tant que Blizzard ne l'a pas donné. */
   rank: z.number().int().nullable(),
@@ -217,6 +220,8 @@ export const guildDetailSchema = guildSchema.extend({
   myRank: z.number().int().nullable(),
   /** Vrai si ce rang lui permet de changer les réglages. */
   canConfigure: z.boolean(),
+  /** Vrai si ses raids peuvent être annoncés sur Discord. */
+  hasDiscord: z.boolean(),
   /** Vrai pendant que l'app lit les membres et leurs fiches chez Blizzard. */
   syncing: z.boolean(),
 });

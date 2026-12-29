@@ -14,6 +14,7 @@ import type {
   GuildMember,
 } from '../src/blizzard/client.ts';
 import { openDb } from '../src/db/index.ts';
+import type { DiscordClient, DiscordMessage, Webhook } from '../src/discord.ts';
 
 export const WEB = 'http://localhost:8100';
 
@@ -142,12 +143,30 @@ export function fakeBlizzard(
   return client;
 }
 
-export async function setup(blizzard: BlizzardClient = fakeBlizzard()) {
+/** Discord simulé : ne connaît que les webhooks de `known`, par adresse, et garde ce qui y est publié. */
+export function fakeDiscord(known: Record<string, Webhook> = {}) {
+  const posts: { id: string; message: DiscordMessage }[] = [];
+  const client: DiscordClient = {
+    findWebhook: async (address) => known[address] ?? null,
+    post: async ({ id }, message) => {
+      if (!Object.values(known).some((webhook) => webhook.id === id)) return false;
+      posts.push({ id, message });
+      return true;
+    },
+  };
+  return { ...client, known, posts };
+}
+
+export async function setup(
+  blizzard: BlizzardClient = fakeBlizzard(),
+  discord: DiscordClient = fakeDiscord(),
+) {
   const clock = { now: new Date('2027-01-10T12:00:00Z') };
   const db = openDb(':memory:');
   const app = await buildApp({
     db,
     blizzard,
+    discord,
     config: { webUrl: WEB, behindProxy: false },
     now: () => clock.now,
   });
