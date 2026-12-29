@@ -109,8 +109,7 @@ describe('agendaOf', () => {
 });
 
 it('écrit les dates à la française', () => {
-  const period = (from: string, to: string) =>
-    formatPeriod({ from, to, name: null, days: [] }).replace(/\s/g, ' ');
+  const period = (from: string, to: string) => formatPeriod({ from, to }).replace(/\s/g, ' ');
   expect(period('2026-12-23', '2026-12-29')).toBe('23–29 déc.');
   expect(period('2026-12-30', '2027-01-05')).toBe('30 déc. 2026 – 5 janv. 2027');
   expect(period('2027-01-27', '2027-02-02')).toBe('27 janv. – 2 févr.');

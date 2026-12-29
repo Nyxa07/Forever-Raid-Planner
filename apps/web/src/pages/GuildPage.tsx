@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { generatePath, Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { inputClass } from '../components/form.tsx';
+import { GuildActivity } from '../components/guild/GuildActivity.tsx';
 import { GuildMembers } from '../components/guild/GuildMembers.tsx';
 import { GuildSettingsForm } from '../components/guild/GuildSettingsForm.tsx';
 import { type Tab, Tabs } from '../components/Tabs.tsx';
@@ -35,7 +36,10 @@ export function GuildPage() {
   }
   if (!guild) return <UnknownGuild />;
 
-  const tabs: Tab[] = [{ path: '', label: 'Membres', content: <GuildMembers guild={guild} /> }];
+  const tabs: Tab[] = [
+    { path: '', label: 'Membres', content: <GuildMembers guild={guild} /> },
+    { path: 'activite', label: 'Activité', content: <GuildActivity guild={guild} /> },
+  ];
   if (guild.canConfigure) {
     tabs.push({
       path: 'reglages',

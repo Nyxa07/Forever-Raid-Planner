@@ -1,4 +1,10 @@
-import type { Character, RaidDetail, RaidSummary } from '@frp/shared';
+import type {
+  Character,
+  GuildActivity,
+  PlayerActivity,
+  RaidDetail,
+  RaidSummary,
+} from '@frp/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withFictionalPlayers } from '../dev/blizzard.ts';
@@ -77,6 +83,31 @@ describe('jeu de données fictif', () => {
     const seen = await listRaids(me);
     expect(seen.filter((r) => r.isManager)).toHaveLength(3);
     expect(seen.filter((r) => !r.isManager)).toHaveLength(3);
+  });
+
+  it('a de quoi remplir les bilans de la guilde et du joueur', async () => {
+    const { loginAs } = await setupDev();
+    const member = await loginAs('Élowën');
+    const guild: GuildActivity = (await member.call('GET', '/api/guilds/-1/activity')).json();
+    expect(guild.weeks.filter((w) => w.planned > w.cancelled).length).toBeGreaterThan(4);
+    expect(guild.weeks.some((w) => w.cancelled > 0)).toBe(true);
+    expect(guild.fill.length).toBeGreaterThan(1);
+    expect(guild.shortages.tank).toBeGreaterThan(0);
+    expect(guild.core?.length).toBeGreaterThan(0);
+
+    const mine: PlayerActivity = (await member.call('GET', '/api/me/activity')).json();
+    expect(mine.placed.group).toBeGreaterThan(0);
+    expect(mine.raids).toBeGreaterThan(mine.placed.raids);
+    expect(mine.lateWithdrawals).toBe(1);
+    const master: PlayerActivity = (
+      await (await loginAs('Brisefer')).call('GET', '/api/me/activity')
+    ).json();
+    expect(master.byCharacter).toHaveLength(2);
+    // Une guilde et un joueur sans aucun raid passé, pour voir les pages vides.
+    const other = await loginAs('Cendrelune');
+    expect((await other.call('GET', '/api/guilds/-2/activity')).json()).toMatchObject({ fill: [] });
+    const newcomer = await loginAs('Nouveau');
+    expect((await newcomer.call('GET', '/api/me/activity')).json()).toMatchObject({ raids: 0 });
   });
 
   it('garde les raids modifiés et des joueurs à jour aux lancements suivants', async () => {

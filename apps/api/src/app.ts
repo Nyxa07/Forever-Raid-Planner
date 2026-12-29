@@ -14,6 +14,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { activityRoutes } from './activity/routes.ts';
 import { authRoutes } from './auth/routes.ts';
 import type { BlizzardClient } from './blizzard/client.ts';
 import { characterRoutes } from './characters/routes.ts';
@@ -88,5 +89,6 @@ export async function buildApp(
   characterRoutes(app, deps);
   guildRoutes(app, deps);
   raidRoutes(app, deps);
+  activityRoutes(app, deps);
   return app;
 }

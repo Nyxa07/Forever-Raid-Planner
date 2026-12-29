@@ -72,7 +72,7 @@ const weekday = new Intl.DateTimeFormat('fr-FR', {
 });
 
 /** « 27 janv. – 2 févr. » ; l'année ne s'écrit que si elle change en cours de route. */
-export const formatPeriod = ({ from, to }: AgendaPeriod) =>
+export const formatPeriod = ({ from, to }: Pick<AgendaPeriod, 'from' | 'to'>) =>
   withFirst(dayAndMonth.formatRange(new Date(from), new Date(to)));
 
 /** « mer. 13 » */

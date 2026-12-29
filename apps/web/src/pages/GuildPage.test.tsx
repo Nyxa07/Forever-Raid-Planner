@@ -1,8 +1,9 @@
-import type { GuildDetail, GuildMember } from '@frp/shared';
+import type { GuildActivity, GuildDetail, GuildMember } from '@frp/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { guildActivityQuery } from '../lib/activity.ts';
 import { guildsQuery } from '../lib/guilds.ts';
 import { GuildPage } from './GuildPage.tsx';
 
@@ -19,9 +20,10 @@ const veilleurs = guild(5, 'Veilleurs', 'Aldric');
 const rivaux = guild(9, 'Rivaux', 'Ysaline');
 
 /** Page à cette adresse, telle que la voit le joueur de ces guildes. */
-function show(address: string, guilds: GuildDetail[]): string {
+function show(address: string, guilds: GuildDetail[], activity?: GuildActivity): string {
   const client = new QueryClient();
   client.setQueryData(guildsQuery.queryKey, guilds);
+  client.setQueryData(guildActivityQuery(5).queryKey, activity);
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[address]}>
@@ -75,5 +77,49 @@ describe('onglets', () => {
     expect(show('/guilde/5', [veilleurs])).toContain('href="/guilde/5/reglages"');
     expect(show('/guilde/5', [member])).not.toContain('Réglages');
     expect(show('/guilde/5/reglages', [member])).not.toContain('Qui peut créer un raid');
+  });
+});
+
+describe('activité', () => {
+  const week = (start: string, planned: number, cancelled = 0) => ({ start, planned, cancelled });
+  const activity: GuildActivity = {
+    weeks: [week('2026-12-23', 3, 1), week('2026-12-16', 1), week('2026-12-09', 0)],
+    fill: [
+      { instance: 'hyjal-summit', raids: 2, average: 1.15 },
+      { instance: 'onyxia', raids: 1, average: 0.5 },
+    ],
+    shortages: { tank: 2, healer: 0 },
+    core: [{ userId: 1, name: 'Élowën' }],
+  };
+  const member = { ...veilleurs, canConfigure: false };
+  /** Le texte de l'onglet, sans balises et avec des espaces ordinaires. */
+  const text = (activity: GuildActivity) =>
+    show('/guilde/5/activite', [member], activity)
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ');
+
+  it('montre à tout membre les raids, le remplissage, les manques et le noyau', () => {
+    const page = text(activity);
+    expect(page).toContain('3 prévus, dont 1 annulé');
+    expect(page).toMatch(/Sommet d'Hyjal \(2 raids\) 115 %.*Repaire d'Onyxia \(1 raid\) 50 %/);
+    expect(page).toMatch(/Tanks 2 raids sur 3.*Soigneurs Aucun raid/);
+    expect(page).toContain('Élowën');
+  });
+
+  it('explique ce qui manque au lieu de montrer des zéros', () => {
+    const empty = { fill: [], shortages: { tank: 0, healer: 0 }, core: null };
+    const none = text({ weeks: [week('2026-12-23', 0)], ...empty });
+    expect(none).toContain('Aucun raid réservé à la guilde');
+    expect(none).not.toContain('Noyau régulier');
+
+    const cancelled = text({ weeks: [week('2026-12-23', 1, 1)], ...empty });
+    expect(cancelled).toContain('1 prévu, annulé');
+    expect(cancelled).toContain('Tous les raids de cette période ont été annulés');
+    expect(cancelled).not.toContain('Tanks');
+
+    expect(text({ ...activity, core: null })).toContain(
+      'Il faut 4 semaines avec un raid non annulé, il y en a 2',
+    );
+    expect(text({ ...activity, core: [] })).toContain('Aucun membre');
   });
 });

@@ -1,3 +1,4 @@
+export * from './activity.ts';
 export * from './characters.ts';
 export * from './limits.ts';
 export * from './raids.ts';
