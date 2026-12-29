@@ -77,3 +77,14 @@ export const formatPeriod = ({ from, to }: Pick<AgendaPeriod, 'from' | 'to'>) =>
 
 /** « mer. 13 » */
 export const formatDay = (day: string) => withFirst(weekday.format(new Date(day)));
+
+/** « 14 octobre », ou « 14 octobre 2025 » si ce n'est pas la même année que `today`. */
+export const formatDate = (day: string, today: string) =>
+  withFirst(
+    new Date(day).toLocaleDateString('fr-FR', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'long',
+      year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    }),
+  );

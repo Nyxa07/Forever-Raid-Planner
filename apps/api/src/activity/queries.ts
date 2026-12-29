@@ -5,9 +5,7 @@ import {
   fromParisInput,
   type GuildActivity,
   type PlayerActivity,
-  parisDay,
   type Role,
-  raidWeekStart,
   SPECS,
 } from '@frp/shared';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -17,15 +15,20 @@ import type { Db, DbOrTx } from '../db/index.ts';
 import { characters, users } from '../db/schema.ts';
 import { notFound } from '../errors.ts';
 import { guildRightsOf } from '../guilds/rights.ts';
-import { guildHistory, type HeldRaid, playerHistory } from '../raids/history.ts';
+import {
+  guildHistory,
+  type HeldRaid,
+  lastRaidWeeks,
+  playerHistory,
+  weekOf,
+} from '../raids/history.ts';
 import { RAID_RULES, rulesFor } from '../raids/rules.ts';
 
 type Player = HeldRaid['players'][number];
 type Run = HeldRaid & { present: Player[] };
+type RaidWeek = ReturnType<typeof lastRaidWeeks>[number];
 
 const isPresent = ({ attendance }: Player) => attendance === 'present';
-
-const weekOf = (date: Date) => raidWeekStart(parisDay(date.toISOString()));
 
 /** Début des semaines du bilan, de celle en cours à la plus ancienne. */
 const weeksUntil = (now: Date) =>
@@ -52,13 +55,15 @@ function lacks(role: Role, { instance, present, raidSize }: Run): boolean {
  * Membres actuels inscrits présents presque chaque semaine de raids. Compter par semaine ne pénalise
  * personne quand deux raids ont lieu le même soir.
  */
-function coreOf(tx: DbOrTx, guildId: number, byWeek: Map<string, Run[]>): GuildActivity['core'] {
-  if (byWeek.size < CORE_WEEKS.counted) return null;
-  const lastWeeks = [...byWeek].sort(([a], [b]) => b.localeCompare(a)).slice(0, CORE_WEEKS.counted);
+function coreOf(tx: DbOrTx, guildId: number, weeks: RaidWeek[]): GuildActivity['core'] {
+  const oldest = weeks[CORE_WEEKS.counted - 1];
+  if (!oldest) return null;
   const weeksOf = new Map<number, number>();
-  for (const [, runs] of lastWeeks) {
-    const present = new Set(runs.flatMap((run) => run.present.map((player) => player.userId)));
-    for (const userId of present) weeksOf.set(userId, (weeksOf.get(userId) ?? 0) + 1);
+  for (const { held } of weeks) {
+    const present = held.flatMap(({ players }) => players.filter(isPresent));
+    for (const userId of new Set(present.map((player) => player.userId))) {
+      weeksOf.set(userId, (weeksOf.get(userId) ?? 0) + 1);
+    }
   }
   const regulars = [...weeksOf]
     .filter(([, count]) => count >= CORE_WEEKS.needed)
@@ -67,13 +72,16 @@ function coreOf(tx: DbOrTx, guildId: number, byWeek: Map<string, Run[]>): GuildA
     .select({ id: characters.userId })
     .from(characters)
     .where(eq(characters.guildId, guildId));
-  return tx
-    .select()
-    .from(users)
-    .where(and(inArray(users.id, regulars), inArray(users.id, members)))
-    .all()
-    .map((user) => ({ userId: user.id, name: displayName(user) }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return {
+    since: oldest.start,
+    members: tx
+      .select()
+      .from(users)
+      .where(and(inArray(users.id, regulars), inArray(users.id, members)))
+      .all()
+      .map((user) => ({ userId: user.id, name: displayName(user) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+  };
 }
 
 /** Bilan des raids d'une guilde, pour ses membres actuels seulement. */
@@ -89,6 +97,7 @@ export function getGuildActivity(
     const runs = held.map((run) => ({ ...run, present: run.players.filter(isPresent) }));
     const byWeek = Map.groupBy(runs, (run) => weekOf(run.startsAt));
     const cancelledByWeek = Map.groupBy(cancelled, (raid) => weekOf(raid.startsAt));
+    const coreWeeks = lastRaidWeeks(tx, guildId, CORE_WEEKS.counted, now);
     return {
       weeks: weeksUntil(now).map((start) => {
         const calledOff = cancelledByWeek.get(start)?.length ?? 0;
@@ -96,13 +105,14 @@ export function getGuildActivity(
         return { start, planned, cancelled: calledOff };
       }),
       raids: runs.length,
-      raidWeeks: byWeek.size,
       fill: fillOf(runs),
       shortages: {
         tank: runs.filter((run) => lacks('tank', run)).length,
         healer: runs.filter((run) => lacks('healer', run)).length,
       },
-      core: coreOf(tx, guildId, byWeek),
+      raidWeeks: coreWeeks.length,
+      // Une guilde à l'arrêt a encore ses dernières semaines de raids, mais plus de noyau.
+      core: runs.length > 0 ? coreOf(tx, guildId, coreWeeks) : null,
     };
   });
 }

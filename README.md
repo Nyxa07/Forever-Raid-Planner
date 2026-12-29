@@ -87,7 +87,8 @@ disparaît avec ses données Blizzard.
 
 L'app en tire deux bilans des huit dernières semaines : l'activité de la guilde, que voient tous ses
 membres et qui ne montre rien de négatif sur un joueur, et celle de chaque joueur, désistements compris,
-qu'il est seul à voir.
+qu'il est seul à voir. Le noyau régulier d'une guilde peut remonter plus loin : il se cherche dans ses quatre
+dernières semaines de raids.
 
 ## Licence
 

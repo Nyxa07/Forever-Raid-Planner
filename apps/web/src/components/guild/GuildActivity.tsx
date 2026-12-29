@@ -7,6 +7,7 @@ import {
 } from '@frp/shared';
 import { useQuery } from '@tanstack/react-query';
 import { guildActivityQuery, percentLabel, raidsLabel, weekRows } from '../../lib/activity.ts';
+import { formatDate } from '../../lib/agenda.ts';
 import { ActivityCard } from '../activity/ActivityCard.tsx';
 import { BarList, Legend } from '../activity/BarList.tsx';
 import { RoleLabel } from '../raid/RoleIcon.tsx';
@@ -40,7 +41,7 @@ export function GuildActivity({ guild }: { guild: Guild }) {
           <div className="space-y-4">
             <Fill fill={fill} />
             <Shortages shortages={shortages} raids={raids} />
-            <Core core={core} raidWeeks={raidWeeks} />
+            <Core core={core} raidWeeks={raidWeeks} weeks={weeks} />
           </div>
         )}
       </div>
@@ -103,22 +104,23 @@ function Shortages({ shortages, raids }: Pick<Activity, 'shortages' | 'raids'>) 
   );
 }
 
-function Core({ core, raidWeeks }: Pick<Activity, 'core' | 'raidWeeks'>) {
+function Core({ core, raidWeeks, weeks }: Pick<Activity, 'core' | 'raidWeeks' | 'weeks'>) {
   const { counted, needed } = CORE_WEEKS;
+  const thisWeek = weeks[0]?.start ?? '';
+  const since = core ? `, depuis le ${formatDate(core.since, thisWeek)}` : '';
   return (
     <ActivityCard
       title="Noyau régulier"
-      about={`Membres inscrits présents au moins ${needed} des ${counted} dernières semaines de raids.`}
+      about={`Membres inscrits présents au moins ${needed} des ${counted} dernières semaines de raids${since}.`}
     >
       {core === null && (
         <p className="text-muted">
-          Il faut {counted} semaines avec un raid non annulé, il y en a {raidWeeks} sur cette
-          période.
+          Il faut {counted} semaines avec un raid non annulé, il y en a {raidWeeks} pour l'instant.
         </p>
       )}
-      {core?.length === 0 && <p className="text-muted">Aucun membre pour l'instant.</p>}
+      {core?.members.length === 0 && <p className="text-muted">Aucun membre pour l'instant.</p>}
       <ul className="flex flex-wrap gap-2">
-        {core?.map(({ userId, name }) => (
+        {core?.members.map(({ userId, name }) => (
           <li key={userId} className="rounded border border-line bg-raised px-2 py-1 wrap-anywhere">
             {name}
           </li>

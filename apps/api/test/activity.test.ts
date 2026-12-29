@@ -227,7 +227,7 @@ it('compte les raids qui avaient moins de tanks ou de soigneurs que conseillé',
 });
 
 describe('noyau régulier', () => {
-  const names = ({ core }: GuildActivity) => core?.map(({ name }) => name);
+  const names = ({ core }: GuildActivity) => core?.members.map(({ name }) => name);
 
   it('réunit les membres inscrits présents au moins 3 des 4 dernières semaines avec un raid', async () => {
     const { accounts, cancel, guildActivity, login, raid } = await setupActivity();
@@ -244,7 +244,7 @@ describe('noyau régulier', () => {
     const activity = await guildActivity();
     expect(names(activity)).toEqual(['Joueur2', 'Joueur5']);
     // Ni taux, ni nombre de semaines : le noyau ne classe personne.
-    expect(Object.keys(activity.core?.[0] ?? {})).toEqual(['userId', 'name']);
+    expect(Object.keys(activity.core?.members[0] ?? {})).toEqual(['userId', 'name']);
 
     accounts[5] = [character(5, { guild: null })];
     await login('5');
@@ -260,6 +260,86 @@ describe('noyau régulier', () => {
     expect(names(await guildActivity())).toEqual(['Joueur2']);
     await cancel(last);
     expect((await guildActivity()).core).toBeNull();
+  });
+
+  it('remonte avant le bilan pour une guilde qui raide une semaine sur deux', async () => {
+    const { guildActivity, raid } = await setupActivity();
+    await raid('2026-12-23T19:30:00Z', { 3: {} });
+    // Un mardi : sa semaine a commencé le mercredi 6, une de plus que le bilan.
+    await raid('2027-01-12T19:30:00Z', { 2: {}, 3: {} });
+    await raid('2027-01-20T19:30:00Z', { 2: {}, 3: {} });
+    await raid('2027-02-03T19:30:00Z', { 2: {} });
+    await raid('2027-02-17T19:30:00Z');
+    // Celui de la semaine en cours reste à venir.
+    await raid('2027-03-08T19:30:00Z', { 3: {} });
+    const activity = await guildActivity();
+    expect(activity.core).toEqual({
+      since: '2027-01-06',
+      members: [{ userId: expect.any(Number), name: 'Joueur2' }],
+    });
+    // Le reste garde sa période.
+    expect(activity.raids).toBe(3);
+  });
+
+  it('dit combien de semaines de raids a eues en tout une guilde qui en a moins de quatre', async () => {
+    const { guildActivity, raid } = await setupActivity();
+    await raid('2026-11-04T19:30:00Z', { 2: {} });
+    await raid('2027-02-10T19:30:00Z', { 2: {} });
+    await raid('2027-02-24T19:30:00Z', { 2: {} });
+    expect(await guildActivity()).toMatchObject({ raids: 2, raidWeeks: 3, core: null });
+  });
+
+  it("ne montre pas celui d'une guilde sans raid non annulé depuis huit semaines", async () => {
+    const { cancel, guildActivity, raid } = await setupActivity();
+    for (const day of ['2026-12-16', '2026-12-23', '2026-12-30', '2027-01-12']) {
+      await raid(`${day}T19:30:00Z`, { 2: {} });
+    }
+    await cancel(await raid('2027-02-24T19:30:00Z', { 2: {} }));
+    expect((await guildActivity()).core).toBeNull();
+    // Elle reprend : son noyau revient avec elle.
+    await raid('2027-03-03T19:30:00Z', { 2: {} });
+    expect((await guildActivity()).core).toMatchObject({ since: '2026-12-23' });
+  });
+
+  it('garde le même à chaque semaine d’une guilde qui raide une semaine sur trois', async () => {
+    const { clock, guildActivity, raid } = await setupActivity();
+    for (const day of ['2026-12-02', '2026-12-23', '2027-01-13', '2027-02-03']) {
+      await raid(`${day}T19:30:00Z`, { 2: {}, 3: {} });
+    }
+    await raid('2027-02-24T19:30:00Z', { 2: {} });
+    // De la fin de la semaine du raid à la veille du suivant.
+    for (const today of ['2027-03-02', '2027-03-09', '2027-03-16']) {
+      clock.now = new Date(`${today}T19:00:00Z`);
+      expect((await guildActivity()).core).toMatchObject({
+        since: '2026-12-23',
+        members: [{ name: 'Joueur2' }, { name: 'Joueur3' }],
+      });
+    }
+  });
+
+  it('suit les mêmes règles pour les raids plus anciens que le bilan', async () => {
+    const { as, at, cancel, guildActivity, raid } = await setupActivity();
+    const patch = async (url: string, date: string, body: object) => {
+      const res = await at(date, 1, () => as(1).call('PATCH', url, body));
+      expect(res.statusCode).toBe(200);
+    };
+    await raid('2026-10-14T19:30:00Z', { 2: {}, 3: {} });
+    // Réservé à la guilde à son heure, puis ouvert à tous.
+    const opened = await raid('2026-10-28T19:30:00Z', { 2: {}, 3: {} });
+    await patch(opened, '2026-10-28T19:30:00Z', { guildId: null });
+    // Décalé une fois son heure passée : il ne compte qu'à sa nouvelle date.
+    const moved = await raid('2026-11-04T19:30:00Z', { 2: {}, 4: {} });
+    await patch(moved, '2026-11-04T19:30:00Z', { startsAt: '2026-11-11T19:30:00Z' });
+    // Aucune de ces semaines ne compte : ouvert puis réservé trop tard, ou annulé après son heure.
+    const reserved = await raid('2026-11-18T19:30:00Z', { 4: {} }, { guildId: null });
+    await patch(reserved, '2026-11-18T19:30:00Z', { guildId: VEILLEURS.id });
+    const cancelled = await raid('2026-11-25T19:30:00Z', { 4: {} });
+    await patch(cancelled, '2026-11-25T19:30:00Z', { status: 'cancelled' });
+    await cancel(await raid('2026-12-02T19:30:00Z', { 4: {} }));
+    await raid('2027-03-03T19:30:00Z', { 3: {}, 4: {} });
+    const activity = await guildActivity();
+    expect(activity.core?.since).toBe('2026-10-14');
+    expect(names(activity)).toEqual(['Joueur2', 'Joueur3']);
   });
 });
 

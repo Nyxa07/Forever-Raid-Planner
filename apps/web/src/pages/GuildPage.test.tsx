@@ -91,7 +91,7 @@ describe('activité', () => {
       { instance: 'onyxia', raids: 1, average: 0.5 },
     ],
     shortages: { tank: 2, healer: 0 },
-    core: [{ userId: 1, name: 'Élowën' }],
+    core: { since: '2026-10-14', members: [{ userId: 1, name: 'Élowën' }] },
   };
   const member = { ...veilleurs, canConfigure: false };
   /** Le texte de l'onglet, sans balises et avec des espaces ordinaires. */
@@ -106,6 +106,15 @@ describe('activité', () => {
     expect(page).toMatch(/Sommet d'Hyjal \(2 raids\) 115 %.*Repaire d'Onyxia \(1 raid\) 50 %/);
     expect(page).toMatch(/Tanks 2 raids sur 3.*Soigneurs Aucun raid/);
     expect(page).toContain('Élowën');
+  });
+
+  it('dit depuis quand compte le noyau, qui peut remonter avant le bilan', () => {
+    expect(text(activity)).toContain(
+      'au moins 3 des 4 dernières semaines de raids, depuis le 14 octobre.',
+    );
+    // Sans l'année, on lirait un jour à venir.
+    const back = { ...activity, core: { since: '2025-12-31', members: [] } };
+    expect(text(back)).toContain('depuis le 31 décembre 2025.');
   });
 
   it('ne nomme chaque rôle qu’une fois aux lecteurs d’écran', () => {
@@ -133,8 +142,10 @@ describe('activité', () => {
     expect(cancelled).not.toContain('Tanks');
 
     expect(text({ ...activity, core: null })).toContain(
-      'Il faut 4 semaines avec un raid non annulé, il y en a 2',
+      "Il faut 4 semaines avec un raid non annulé, il y en a 2 pour l'instant.",
     );
-    expect(text({ ...activity, core: [] })).toContain('Aucun membre');
+    expect(text({ ...activity, core: { since: '2026-10-14', members: [] } })).toContain(
+      'Aucun membre',
+    );
   });
 });

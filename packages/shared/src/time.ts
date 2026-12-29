@@ -50,7 +50,7 @@ export const ACTIVITY_WEEKS = 8;
 
 /**
  * Noyau régulier d'une guilde : les joueurs inscrits présents au moins `needed` des `counted` dernières
- * semaines où elle a eu un raid.
+ * semaines où elle a eu un raid, même plus anciennes que le bilan.
  */
 export const CORE_WEEKS = { counted: 4, needed: 3 };
 
