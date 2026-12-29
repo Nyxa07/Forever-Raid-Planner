@@ -288,13 +288,19 @@ describe('mon activité', () => {
 
   it('garde un personnage effacé sous sa classe', async () => {
     const { accounts, login, playerActivity, raid } = await setupActivity();
+    accounts[2]?.push(character(20, { classId: 5 }));
+    await login('2');
     await raid('2027-02-10T19:30:00Z', { 2: {} });
     await raid('2027-02-17T19:30:00Z', { 2: { spec: 'warrior-protection' } });
-    accounts[2] = [character(20, { classId: 5 })];
+    await raid('2027-02-24T19:30:00Z', { 2: { characterId: 20, spec: 'priest-holy' } });
+    accounts[2] = [character(21, { classId: 8 })];
     await login('2');
     expect(await playerActivity()).toMatchObject({
-      raids: 2,
-      byCharacter: [{ character: null, classId: 1, raids: 2 }],
+      raids: 3,
+      byCharacter: [
+        { character: null, classId: 1, raids: 2 },
+        { character: null, classId: 5, raids: 1 },
+      ],
     });
   });
 
@@ -369,8 +375,11 @@ describe('mon activité', () => {
         const res = await at(from, 1, () => as(1).call('PATCH', url, { startsAt }));
         expect(res.statusCode).toBe(200);
       };
+      // Retiré deux heures avant la première date, une semaine avant l'actuelle.
       const early = await change('2027-02-03T19:30:00Z', [2, null]);
       await move(early, '2027-02-03T19:30:00Z', '2027-02-10T19:30:00Z');
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 0 });
+
       const late = await change('2027-02-17T19:30:00Z');
       await move(late, '2027-02-17T19:30:00Z', '2027-02-24T19:30:00Z');
       await at('2027-02-24T19:30:00Z', -2, () => as(2).call('DELETE', `${late}/signup`));
