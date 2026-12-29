@@ -46,7 +46,7 @@ const router = createBrowserRouter([
       { path: '/raids/:id/modifier', element: <EditRaidPage /> },
       { path: '/raids/:id/groupes', element: <RosterPage /> },
       { path: '/guilde/:id?/:tab?', element: <GuildPage /> },
-      { path: '/personnages', element: <CharactersPage /> },
+      { path: '/personnages/:tab?', element: <CharactersPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
