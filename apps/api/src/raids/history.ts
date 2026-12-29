@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, lte, ne, notExists } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, notExists } from 'drizzle-orm';
 import type { DbOrTx } from '../db/index.ts';
 import {
   groupMembers,
@@ -11,6 +11,8 @@ import {
   signups,
 } from '../db/schema.ts';
 import type { RaidRow } from './access.ts';
+
+const DAY_MS = 86_400_000;
 
 /**
  * Le détail des changements d'avis de chacun est personnel, et ne sert qu'un temps. Les copies des raids,
@@ -70,8 +72,9 @@ export function logRaid(tx: DbOrTx, raidId: string, now: Date) {
 
 /**
  * Copie les raids commencés qui ne l'ont pas encore été, ou seulement `raidId`. Les inscriptions
- * ferment à l'heure du raid : appelée avant chaque changement d'un gestionnaire, puis par l'entretien,
- * elle copie toujours le raid tel qu'il était à son heure, même si le serveur était arrêté.
+ * ferment à l'heure du raid : appelée avant chaque changement d'un gestionnaire, avant chaque bilan,
+ * puis par l'entretien, elle copie toujours le raid tel qu'il était à son heure, même si le serveur
+ * était arrêté.
  */
 export function copyStartedRaids(tx: DbOrTx, now: Date, raidId?: string) {
   const copied = tx
@@ -123,8 +126,98 @@ function copyRaid(tx: DbOrTx, raid: RaidRow) {
     .run();
 }
 
+/** Un raid non annulé tel qu'il était à son heure, avec ses inscrits, absents compris. */
+export type HeldRaid = Run & { players: RunPlayer[] };
+type Run = typeof raidRuns.$inferSelect;
+type RunPlayer = typeof raidRunPlayers.$inferSelect;
+
+/** La copie prise à la date actuelle du raid. Décalé après son heure, il en a d'autres, à ignorer. */
+const isCurrentRun = and(eq(raidRuns.raidId, raids.id), eq(raidRuns.startsAt, raids.startsAt));
+
+/**
+ * Raids dont l'heure est passée depuis `since`, chacun une seule fois, à sa date actuelle. Annulé, même
+ * après son heure, un raid n'est que dans `cancelled`.
+ */
+function listPastRaids(tx: DbOrTx, since: Date, now: Date) {
+  // L'entretien ne passe qu'une fois par jour : un raid tout juste passé compte déjà.
+  copyStartedRaids(tx, now);
+  const past = tx
+    .select({ raid: raids, run: raidRuns })
+    .from(raids)
+    .leftJoin(raidRuns, isCurrentRun)
+    .where(and(gte(raids.startsAt, since), lte(raids.startsAt, now)))
+    .orderBy(asc(raids.startsAt))
+    .all();
+  return {
+    held: past.flatMap(({ raid, run }) => (raid.status !== 'cancelled' && run ? [run] : [])),
+    cancelled: past
+      .filter(({ raid }) => raid.status === 'cancelled')
+      .map(({ raid, run }) => {
+        // Annulé avant son heure, un raid n'a pas de copie.
+        const { startsAt, guildId } = run ?? raid;
+        return { startsAt, guildId };
+      }),
+  };
+}
+
+/** Raids passés depuis `since` qui étaient réservés à cette guilde à leur heure. Pour les bilans. */
+export function guildHistory(tx: DbOrTx, guildId: number, since: Date, now: Date) {
+  const past = listPastRaids(tx, since, now);
+  const held = past.held.filter((run) => run.guildId === guildId);
+  const ids = held.map((run) => run.id);
+  const players = tx.select().from(raidRunPlayers).where(inArray(raidRunPlayers.runId, ids)).all();
+  const byRun = Map.groupBy(players, (player) => player.runId);
+  return {
+    held: held.map((run): HeldRaid => ({ ...run, players: byRun.get(run.id) ?? [] })),
+    cancelled: past.cancelled.filter((raid) => raid.guildId === guildId),
+  };
+}
+
+/** Raids non annulés, passés depuis `since`, où ce joueur était inscrit ou s'est désisté. Pour son bilan. */
+export function playerHistory(tx: DbOrTx, userId: number, since: Date, now: Date) {
+  const { held } = listPastRaids(tx, since, now);
+  const ids = held.map((run) => run.id);
+  const mine = tx
+    .select()
+    .from(raidRunPlayers)
+    .where(and(inArray(raidRunPlayers.runId, ids), eq(raidRunPlayers.userId, userId)))
+    .all();
+  const byRun = new Map(mine.map((player) => [player.runId, player]));
+  return {
+    /** Sa réponse et sa place à l'heure du raid, absent compris. */
+    signedUp: held.flatMap((run) => {
+      const player = byRun.get(run.id);
+      return player ? [{ run, player }] : [];
+    }),
+    lateWithdrawals: withdrawnLate(tx, userId, held),
+  };
+}
+
+/** Raids que le joueur a quittés, ou refusés, dans les dernières 24 heures. */
+function withdrawnLate(tx: DbOrTx, userId: number, runs: Run[]): Run[] {
+  const raidIds = runs.map((run) => run.raidId);
+  const answers = tx
+    .select()
+    .from(signupLog)
+    .where(and(inArray(signupLog.raidId, raidIds), eq(signupLog.userId, userId)))
+    .orderBy(asc(signupLog.id))
+    .all();
+  const byRaid = Map.groupBy(answers, (answer) => answer.raidId);
+  return runs.filter(({ raidId, startsAt }) => {
+    const changes = byRaid.get(raidId) ?? [];
+    // Les inscriptions ferment à l'heure du raid : la dernière réponse est celle qu'il avait alors.
+    const last = changes.at(-1)?.attendance ?? 'absent';
+    const wasPresent = changes.some(({ attendance }, index) => {
+      // Une réponse vaut jusqu'à la suivante.
+      const until = changes[index + 1]?.at ?? startsAt;
+      return attendance === 'present' && startsAt.getTime() - until.getTime() < DAY_MS;
+    });
+    return last === 'absent' && wasPresent;
+  });
+}
+
 export function purgeLogs(db: DbOrTx, now: Date) {
-  const oldest = new Date(now.getTime() - LOG_DAYS * 86_400_000);
+  const oldest = new Date(now.getTime() - LOG_DAYS * DAY_MS);
   db.delete(signupLog).where(lt(signupLog.at, oldest)).run();
   db.delete(raidLog).where(lt(raidLog.at, oldest)).run();
 }
