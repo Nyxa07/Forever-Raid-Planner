@@ -112,6 +112,8 @@ function Core({
   today,
 }: Pick<Activity, 'core' | 'raidWeeks'> & { today: string }) {
   const { counted, needed } = CORE_WEEKS;
+  // Assez de semaines, mais pas de noyau : la guilde est à l'arrêt, elle ne débute pas.
+  if (!core && raidWeeks >= counted) return null;
   const since = core ? `, depuis le ${formatDate(core.since, today)}` : '';
   return (
     <ActivityCard
