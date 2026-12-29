@@ -6,7 +6,7 @@ import { AppError, notFound } from '../errors.ts';
 import { guildRightsOf } from '../guilds/rights.ts';
 import { managesSignupOf } from '../raids/access.ts';
 import { findItems, toEquipment } from './gear.ts';
-import { type RefreshDeps, refreshCharacter } from './refresh.ts';
+import { isRefreshAsked, type RefreshDeps, refreshCharacter } from './refresh.ts';
 import { type CharacterRow, toCharacterDto } from './store.ts';
 
 const FRESH_MS = 15 * 60_000;
@@ -49,7 +49,10 @@ function readSheet(db: DbOrTx, characterId: number): CharacterSheet | null {
   };
 }
 
-/** Ouvre la fiche d'un personnage, après l'avoir actualisée si elle a plus de 15 minutes. */
+/**
+ * Ouvre la fiche d'un personnage, après l'avoir actualisée si elle a plus de 15 minutes ou si son joueur
+ * le demande.
+ */
 export function createSheetOpener(deps: RefreshDeps) {
   const { db, now } = deps;
   /** Lectures en cours : ouvrir la même fiche à plusieurs ne la demande qu'une fois. */
@@ -66,7 +69,11 @@ export function createSheetOpener(deps: RefreshDeps) {
   return async (characterId: number, userId: number): Promise<CharacterSheet> => {
     const character = findVisible(db, characterId, userId);
     const known = db.select().from(sheets).where(eq(sheets.characterId, characterId)).get();
-    if (!known || known.checkedAt.getTime() <= now().getTime() - FRESH_MS) {
+    const isFresh =
+      known &&
+      known.checkedAt.getTime() > now().getTime() - FRESH_MS &&
+      !isRefreshAsked(db, characterId, known.checkedAt);
+    if (!isFresh) {
       try {
         await refresh(character);
       } catch (cause) {

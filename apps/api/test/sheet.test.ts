@@ -191,6 +191,27 @@ describe('requêtes à Blizzard', () => {
     expect(calls).toEqual(['fiche perso1-test', 'détail perso1-test', 'objet 70']);
   });
 
+  it('relit toute la fiche quand son joueur actualise, même sans avoir rejoué', async () => {
+    const { bnet, calls, clock, login, me, open, read } = await setupSheets();
+    await open(me, 1);
+    clock.now = new Date('2027-01-10T12:05:00Z');
+    bnet.sheet = async () => sheet(['HEAD:70']);
+
+    // « Actualiser depuis Battle.net » reconnecte le joueur. Un autre ne fait relire que les siens.
+    await login('2');
+    calls.length = 0;
+    await open(me, 1);
+    expect(calls).toEqual([]);
+    const refreshed = await login('1');
+    expect((await read(refreshed, 1)).equipment.averageItemLevel).toBe(70);
+    expect(calls).toEqual(['fiche perso1-test', 'détail perso1-test', 'objet 70']);
+
+    calls.length = 0;
+    clock.now = new Date('2027-01-10T12:06:00Z');
+    await open(refreshed, 1);
+    expect(calls).toEqual([]);
+  });
+
   it('ne lit qu’une fois une fiche ouverte par plusieurs personnes à la fois', async () => {
     const { calls, guildmate, me, open } = await setupSheets();
     const all = await Promise.all([open(me, 1), open(guildmate, 1), open(me, 1)]);

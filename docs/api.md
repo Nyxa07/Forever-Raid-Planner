@@ -101,14 +101,16 @@ remplaçant. Le calcul est sans hasard : redemander donne la même proposition.
 **Publication.** Avant, `roster` vaut null pour un simple joueur. Après, les changements sont visibles
 immédiatement. Un gestionnaire voit toujours `roster`.
 
-**Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à son joueur,
-aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres, 404
-`not_found`. Dans un raid, `sheetVisible` le dit pour chaque inscrit. Un personnage n'a pas de fiche
-avant le niveau 10 et une première déconnexion du jeu : 404 `sheet_unavailable`. Une fiche de plus de
-15 minutes est vérifiée à l'ouverture, et n'est relue que si le joueur a rejoué. Blizzard en panne : la
-dernière fiche connue, que date `checkedAt`, ou 502 `blizzard_unavailable`. Une partie manquante garde
-sa dernière valeur et sera redemandée. Un objet déjà vu n'est plus demandé, sauf tous les 7 jours tant
-que son niveau ou son icône manque.
+**Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à
+son joueur, aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres,
+404 `not_found`. Dans un raid, `sheetVisible` le dit pour chaque inscrit. Un personnage n'a pas de fiche
+avant le niveau 10 et une première déconnexion du jeu : 404 `sheet_unavailable`. Une fiche de plus de 15
+minutes est vérifiée à l'ouverture, et n'est relue que si le joueur a rejoué. Se connecter, ce que fait
+« Actualiser depuis Battle.net », fait relire en entier les fiches de ses propres personnages à leur
+prochaine ouverture, sans attendre ni l'un ni l'autre. Blizzard en panne : la dernière fiche connue, que
+date `checkedAt`, ou 502 `blizzard_unavailable`. Une partie manquante garde sa dernière valeur et sera
+redemandée. Un objet déjà vu n'est plus demandé, sauf tous les 7 jours tant que son niveau ou son icône
+manque.
 
 **Équipement.** Moyenne des niveaux connus, hors chemise, tabard et munitions (`SHIRT`, `TABARD`,
 `AMMO`) ; `countedItems` compte les pièces hors ces trois emplacements, `epicItems` les épiques et
