@@ -90,7 +90,7 @@ describe('activité', () => {
   const activity: GuildActivity = {
     weeks: [week('2026-12-23', 3, 1), week('2026-12-16', 1), week('2026-12-09', 0)],
     raids: 3,
-    raidWeeks: 2,
+    raidWeeks: 4,
     fill: [
       { instance: 'hyjal-summit', raids: 2, average: 1.15 },
       { instance: 'onyxia', raids: 1, average: 0.5 },
@@ -152,7 +152,7 @@ describe('activité', () => {
     expect(cancelled).toContain('Tous les raids de cette période ont été annulés');
     expect(cancelled).not.toContain('Tanks');
 
-    expect(text({ ...activity, core: null })).toContain(
+    expect(text({ ...activity, raidWeeks: 2, core: null })).toContain(
       "Il faut 4 semaines avec un raid non annulé, il y en a 2 pour l'instant.",
     );
     expect(text({ ...activity, core: { since: '2026-10-14', members: [] } })).toContain(
