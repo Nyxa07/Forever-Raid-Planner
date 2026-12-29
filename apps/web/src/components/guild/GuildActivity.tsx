@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { guildActivityQuery, percentLabel, raidsLabel, weekRows } from '../../lib/activity.ts';
 import { ActivityCard } from '../activity/ActivityCard.tsx';
 import { BarList, Legend } from '../activity/BarList.tsx';
-import { RoleIcon } from '../raid/RoleIcon.tsx';
+import { RoleLabel } from '../raid/RoleIcon.tsx';
 import { LoadState, Notice } from '../ui.tsx';
 
 export function GuildActivity({ guild }: { guild: Guild }) {
@@ -94,11 +94,7 @@ function Shortages({ shortages, raids }: Pick<Activity, 'shortages' | 'raids'>) 
         hasLimit
         bars={roles.map(({ id, label, short }) => ({
           id,
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <RoleIcon role={id} /> {label}
-            </span>
-          ),
+          label: <RoleLabel role={id} label={label} />,
           value: short === 0 ? 'Aucun raid' : `${raidsLabel(short)} sur ${raids}`,
           shares: [short / raids],
         }))}

@@ -108,6 +108,13 @@ describe('activité', () => {
     expect(page).toContain('Élowën');
   });
 
+  it('ne nomme chaque rôle qu’une fois aux lecteurs d’écran', () => {
+    const html = show('/guilde/5/activite', [member], activity);
+    expect(html).toContain('Tanks');
+    expect(html).not.toContain('aria-label="Tank"');
+    expect(html).not.toContain('aria-label="Soin"');
+  });
+
   it('explique ce qui manque au lieu de montrer des zéros', () => {
     const empty = {
       raids: 0,
