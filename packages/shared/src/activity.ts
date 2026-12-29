@@ -46,7 +46,7 @@ export const playerActivitySchema = z.object({
   placed: z.object({ raids: count, group: count, bench: count }),
   /**
    * Raids non annulés où il était inscrit présent dans les 24 heures d'avant, puis absent ou retiré à
-   * l'heure dite.
+   * l'heure dite. Aucun de ceux décalés dans ces 24 heures.
    */
   lateWithdrawals: count,
 });

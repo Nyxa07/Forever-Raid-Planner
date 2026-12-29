@@ -189,12 +189,12 @@ export function playerHistory(tx: DbOrTx, userId: number, since: Date, now: Date
       const player = byRun.get(run.id);
       return player ? [{ run, player }] : [];
     }),
-    lateWithdrawals: withdrawnLate(tx, userId, held),
+    lateWithdrawals: lateWithdrawals(tx, userId, held),
   };
 }
 
 /** Raids que le joueur a quittés, ou refusés, dans les dernières 24 heures. */
-function withdrawnLate(tx: DbOrTx, userId: number, runs: Run[]): Run[] {
+function lateWithdrawals(tx: DbOrTx, userId: number, runs: Run[]): Run[] {
   const raidIds = runs.map((run) => run.raidId);
   const answers = tx
     .select()
@@ -202,18 +202,42 @@ function withdrawnLate(tx: DbOrTx, userId: number, runs: Run[]): Run[] {
     .where(and(inArray(signupLog.raidId, raidIds), eq(signupLog.userId, userId)))
     .orderBy(asc(signupLog.id))
     .all();
-  const byRaid = Map.groupBy(answers, (answer) => answer.raidId);
-  return runs.filter(({ raidId, startsAt }) => {
-    const changes = byRaid.get(raidId) ?? [];
-    // Les inscriptions ferment à l'heure du raid : la dernière réponse est celle qu'il avait alors.
-    const last = changes.at(-1)?.attendance ?? 'absent';
-    const wasPresent = changes.some(({ attendance }, index) => {
-      // Une réponse vaut jusqu'à la suivante.
-      const until = changes[index + 1]?.at ?? startsAt;
-      return attendance === 'present' && startsAt.getTime() - until.getTime() < DAY_MS;
-    });
-    return last === 'absent' && wasPresent;
-  });
+  const states = tx
+    .select()
+    .from(raidLog)
+    .where(inArray(raidLog.raidId, raidIds))
+    .orderBy(asc(raidLog.id))
+    .all();
+  const answersOf = Map.groupBy(answers, (answer) => answer.raidId);
+  const statesOf = Map.groupBy(states, (state) => state.raidId);
+  return runs.filter(
+    ({ raidId, startsAt }) =>
+      leftLate(startsAt, answersOf.get(raidId) ?? []) &&
+      // La nouvelle date ne lui allait peut-être pas, ou il avait prévenu à temps pour l'ancienne.
+      !movedLate(startsAt, statesOf.get(raidId) ?? []),
+  );
+}
+
+const inLastDay = (at: Date, startsAt: Date) => startsAt.getTime() - at.getTime() < DAY_MS;
+
+function leftLate(startsAt: Date, answers: (typeof signupLog.$inferSelect)[]): boolean {
+  // Les inscriptions ferment à l'heure du raid : la dernière réponse est celle qu'il avait alors.
+  const last = answers.at(-1)?.attendance ?? 'absent';
+  // Une réponse vaut jusqu'à la suivante.
+  const wasPresent = answers.some(
+    ({ attendance }, index) =>
+      attendance === 'present' && inLastDay(answers[index + 1]?.at ?? startsAt, startsAt),
+  );
+  return last === 'absent' && wasPresent;
+}
+
+/** Vrai si le raid est passé à sa date actuelle moins de 24 heures avant elle. */
+function movedLate(startsAt: Date, states: (typeof raidLog.$inferSelect)[]): boolean {
+  const previous = states.findLastIndex((state) => state.startsAt.getTime() !== startsAt.getTime());
+  // Créé à cette date, même tard, il n'a pas été décalé. Les états suivants ne changent que le reste.
+  if (previous === -1) return false;
+  const move = states[previous + 1];
+  return move !== undefined && inLastDay(move.at, startsAt);
 }
 
 export function purgeLogs(db: DbOrTx, now: Date) {

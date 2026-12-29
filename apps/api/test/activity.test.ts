@@ -59,9 +59,14 @@ async function setupActivity() {
       attendance: 'present',
       ...over,
     });
-  /** Raid de la guilde créé trois jours avant, avec ces réponses ; renvoie son adresse. */
-  const raid = (startsAt: string, answers: Answers = {}, over: Partial<RaidInput> = {}) =>
-    at(startsAt, -72, async () => {
+  /** Raid de la guilde créé trois jours avant, ou à une autre heure, avec ces réponses ; renvoie son adresse. */
+  const raid = (
+    startsAt: string,
+    answers: Answers = {},
+    over: Partial<RaidInput> = {},
+    hoursBefore = 72,
+  ) =>
+    at(startsAt, -hoursBefore, async () => {
       const input = raidInput({ startsAt, guildId: VEILLEURS.id, ...over });
       const created = await as(1).call('POST', '/api/raids', input);
       expect(created.statusCode).toBe(201);
@@ -346,7 +351,12 @@ describe('mon activité', () => {
         }
         return url;
       };
-      return { ...ctx, change };
+      /** Déplace le raid tant d'heures avant (ou après) une date. */
+      const move = async (url: string, startsAt: string, date: string, hours: number) => {
+        const res = await at(date, hours, () => as(1).call('PATCH', url, { startsAt }));
+        expect(res.statusCode).toBe(200);
+      };
+      return { ...ctx, change, move };
     }
 
     it('compte qui était présent dans les 24 heures, et ne l’est plus à l’heure du raid', async () => {
@@ -370,20 +380,62 @@ describe('mon activité', () => {
     });
 
     it('part de la date actuelle d’un raid décalé', async () => {
-      const { as, at, change, playerActivity } = await setupChanges();
-      const move = async (url: string, from: string, startsAt: string) => {
-        const res = await at(from, 1, () => as(1).call('PATCH', url, { startsAt }));
-        expect(res.statusCode).toBe(200);
-      };
+      const { as, at, change, move, playerActivity } = await setupChanges();
       // Retiré deux heures avant la première date, une semaine avant l'actuelle.
       const early = await change('2027-02-03T19:30:00Z', [2, null]);
-      await move(early, '2027-02-03T19:30:00Z', '2027-02-10T19:30:00Z');
+      await move(early, '2027-02-10T19:30:00Z', '2027-02-03T19:30:00Z', 1);
       expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 0 });
 
       const late = await change('2027-02-17T19:30:00Z');
-      await move(late, '2027-02-17T19:30:00Z', '2027-02-24T19:30:00Z');
+      await move(late, '2027-02-24T19:30:00Z', '2027-02-17T19:30:00Z', 1);
       await at('2027-02-24T19:30:00Z', -2, () => as(2).call('DELETE', `${late}/signup`));
       expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 1 });
+    });
+
+    it('n’en compte aucun pour un raid décalé moins de 24 heures avant sa date actuelle', async () => {
+      const { as, at, change, move, playerActivity } = await setupChanges();
+      const withdraw = async (url: string, date: string, hours: number) => {
+        const res = await at(date, -hours, () => as(2).call('DELETE', `${url}/signup`));
+        expect(res.statusCode).toBe(200);
+      };
+      // Avancé de deux jours, la veille : la nouvelle date ne va pas au joueur.
+      const advanced = await change('2027-02-06T19:30:00Z');
+      await move(advanced, '2027-02-04T19:30:00Z', '2027-02-04T19:30:00Z', -23);
+      await withdraw(advanced, '2027-02-04T19:30:00Z', 20);
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 0 });
+
+      // Retiré trois jours avant la première date, qui était encore la bonne.
+      const warned = await change('2027-02-13T19:30:00Z', [71, null]);
+      await move(warned, '2027-02-11T19:30:00Z', '2027-02-11T19:30:00Z', -22);
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 0 });
+
+      // Reporté au lendemain une fois son heure passée.
+      const postponed = await change('2027-02-17T19:30:00Z');
+      await move(postponed, '2027-02-18T19:30:00Z', '2027-02-17T19:30:00Z', 1);
+      await withdraw(postponed, '2027-02-18T19:30:00Z', 2);
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 0 });
+    });
+
+    it('ne prend pour un décalage tardif ni une création, ni un changement de statut ou de publication', async () => {
+      const { as, at, move, playerActivity, raid } = await setupChanges();
+      /** Clôt, rouvre et publie le raid dans ses dernières heures, puis le joueur 2 se retire. */
+      const changeThenWithdraw = async (url: string, date: string) => {
+        const patch = (status: string) => () => as(1).call('PATCH', url, { status });
+        const publish = () => as(1).call('PUT', `${url}/publication`, { published: true });
+        const withdraw = () => as(2).call('DELETE', `${url}/signup`);
+        const steps = [patch('closed'), patch('open'), publish, withdraw];
+        for (const [index, step] of steps.entries()) {
+          expect((await at(date, index - 6, step)).statusCode).toBe(200);
+        }
+      };
+      const createdLate = await raid('2027-02-10T19:30:00Z', { 2: {} }, {}, 20);
+      await changeThenWithdraw(createdLate, '2027-02-10T19:30:00Z');
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 1 });
+
+      const movedInTime = await raid('2027-02-20T19:30:00Z', { 2: {} });
+      await move(movedInTime, '2027-02-19T19:30:00Z', '2027-02-19T19:30:00Z', -25);
+      await changeThenWithdraw(movedInTime, '2027-02-19T19:30:00Z');
+      expect(await playerActivity()).toMatchObject({ raids: 0, lateWithdrawals: 2 });
     });
   });
 });

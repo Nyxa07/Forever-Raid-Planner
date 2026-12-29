@@ -130,8 +130,11 @@ L'activité d'un joueur n'est donnée qu'à lui, pas à ses officiers. Elle comp
 était inscrit présent, toutes guildes et raids ouverts compris. Un personnage effacé reste compté, sous sa
 classe. `placed` ne porte que sur les raids dont les groupes étaient publiés à leur heure : le joueur
 découvrirait sinon un brouillon. `lateWithdrawals` compte les raids où il était inscrit présent à un moment
-des 24 heures d'avant, et absent ou retiré à l'heure dite. Les raids antérieurs à l'historique sont copiés
-dans leur état du moment, et leurs désistements sont inconnus.
+des 24 heures d'avant, et absent ou retiré à l'heure dite. Un raid passé à sa date actuelle moins de 24
+heures avant elle n'en donne aucun : la nouvelle date ne va pas forcément au joueur, ou il avait prévenu à
+temps pour l'ancienne. Créer un raid aussi tard, ou changer alors son statut ou sa publication, n'est pas le
+décaler. Les raids antérieurs à l'historique sont copiés dans leur état du moment, et leurs désistements sont
+inconnus.
 
 **Fiches.** Équipement, spécialisations, métiers et statistiques. La fiche d'un personnage se montre à
 son joueur, aux membres de sa guilde, et aux gestionnaires d'un raid où il est inscrit ; pour les autres,
