@@ -7,18 +7,20 @@ import { Button, Card, ClassName, Notice } from '../ui.tsx';
 /** Au-delà, un rang se reconnaît déjà : inutile de dérouler toute la guilde. */
 const MAX_NAMES = 8;
 
-export function GuildSettingsForm({ guild, onClose }: { guild: GuildDetail; onClose: () => void }) {
+export function GuildSettingsForm({ guild }: { guild: GuildDetail }) {
   const { members, myRank } = guild;
   const [settings, setSettings] = useState(guild.settings);
   const save = useSaveSettings(guild.id);
+  // Chaque choix crée d'autres réglages : ceux enregistrés ne sont alors plus ceux affichés.
+  const isSaved = save.isSuccess && save.variables === settings;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    save.mutate(settings, { onSuccess: onClose });
+    save.mutate(settings);
   }
 
   return (
-    <Card className="mb-4">
+    <Card>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid items-end gap-4 sm:grid-cols-2">
           <Field label="Qui peut créer un raid de guilde ?">
@@ -62,13 +64,13 @@ export function GuildSettingsForm({ guild, onClose }: { guild: GuildDetail; onCl
         </p>
         <Ranks members={members} />
         {save.isError && <Notice tone="error">{save.error.message}</Notice>}
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
           </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Annuler
-          </Button>
+          <p role="status" className="text-sm text-muted">
+            {isSaved && 'Réglages enregistrés'}
+          </p>
         </div>
       </form>
     </Card>
