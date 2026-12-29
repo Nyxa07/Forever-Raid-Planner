@@ -29,7 +29,12 @@ export async function refreshCharacter(
   const lastPlayedAt = fresh.lastPlayedAt ?? null;
   const upToDate =
     known?.complete && lastPlayedAt && known.lastPlayedAt?.getTime() === lastPlayedAt.getTime();
-  const sheet = upToDate ? known : await blizzard.sheet(slug);
+  if (upToDate) {
+    await loadItems(db, blizzard, known.equipment, now());
+    db.update(sheets).set({ checkedAt: now() }).where(eq(sheets.characterId, id)).run();
+    return true;
+  }
+  const sheet = await blizzard.sheet(slug);
   if (!sheet) return true;
   await loadItems(db, blizzard, sheet.equipment, now());
   const { equipment, specializations, professions, statistics } = sheet;
@@ -38,8 +43,7 @@ export async function refreshCharacter(
     specializations: specializations ?? known?.specializations ?? [],
     professions: professions ?? known?.professions ?? [],
     statistics: statistics ?? known?.statistics ?? null,
-    // Non relue, elle le reste : d'avant les statistiques, elle les attend sans qu'on les redemande.
-    complete: upToDate || (specializations !== null && professions !== null && statistics !== null),
+    complete: specializations !== null && professions !== null && statistics !== null,
     lastPlayedAt,
     checkedAt: now(),
   };

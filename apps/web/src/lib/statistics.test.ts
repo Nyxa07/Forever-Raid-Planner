@@ -85,9 +85,10 @@ describe('viewStatistics', () => {
     ]);
   });
 
-  it('montre les deux rôles de Combat farouche, que Blizzard ne distingue pas', () => {
+  it('montre une fois chaque statistique des deux rôles de Combat farouche', () => {
     const both = ['warrior-protection', 'rogue-combat'] as const;
-    expect(view('druid-feral-tank')?.main).toEqual(both.flatMap((spec) => view(spec)?.main));
+    const expected = new Set(both.flatMap((spec) => view(spec)?.main));
+    expect(view('druid-feral-tank')?.main).toEqual([...expected]);
   });
 
   it('range le reste par groupe, sans répéter ce qui est en tête', () => {

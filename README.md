@@ -72,8 +72,9 @@ joueur n'est jamais conservé. Ses personnages et son BattleTag sont rafraîchis
 30 jours, comme l'exigent les conditions d'utilisation de l'API.
 
 L'app garde aussi les personnages de toute la guilde de ses utilisateurs, avec leur rang, leur équipement,
-leurs spécialisations et leurs métiers : seuls les membres de cette guilde les voient. Ils sont relus chaque
-jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utilisateur n'est de la guilde.
+leurs spécialisations, leurs métiers et leurs statistiques : seuls les membres de cette guilde les voient.
+Ils sont relus chaque jour, et effacés à la lecture qui suit leur départ, ou quand plus aucun utilisateur
+n'est de la guilde.
 
 Blizzard ne publie pas le niveau de tous les objets : les autres viennent de
 [WoWSims](https://github.com/wowsims/forever), simulateur libre sous licence MIT, lu une fois par jour.

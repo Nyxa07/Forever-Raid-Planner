@@ -111,12 +111,14 @@ const MAIN: Record<Exclude<Role, 'ranged'> | 'hunter' | 'caster', StatId[]> = {
  */
 function mainStats(specializations: Specialization[]): StatId[] {
   const treeId = mainTree(specializations)?.id;
-  return Object.values(SPECS)
+  const stats = Object.values(SPECS)
     .filter((spec) => spec.treeId === treeId)
     .flatMap(({ classId, role }) => {
       if (role !== 'ranged') return MAIN[role];
       return MAIN[classId === HUNTER ? 'hunter' : 'caster'];
     });
+  // Deux rôles peuvent compter sur la même.
+  return [...new Set(stats)];
 }
 
 export interface StatisticRow {
