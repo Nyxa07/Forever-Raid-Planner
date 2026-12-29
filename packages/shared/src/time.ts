@@ -45,6 +45,15 @@ export const addDays = (day: string, count: number) =>
 /** Le mercredi qui ouvre la semaine : c'est le jour où les verrouillages de raid se réinitialisent. */
 export const raidWeekStart = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 4) % 7));
 
+/** Semaines que couvre un bilan d'activité, celle en cours comprise. */
+export const ACTIVITY_WEEKS = 8;
+
+/**
+ * Noyau régulier d'une guilde : les joueurs inscrits présents au moins `needed` des `counted` dernières
+ * semaines où elle a eu un raid.
+ */
+export const CORE_WEEKS = { counted: 4, needed: 3 };
+
 /** Le premier du mois s'écrit « 1er » ; `Intl` écrit « 1 ». */
 export const withFirst = (date: string) => date.replace(/(?<!\d)1(?!\d)/g, '1er');
 

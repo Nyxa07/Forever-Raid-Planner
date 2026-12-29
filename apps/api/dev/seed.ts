@@ -17,6 +17,7 @@ import {
   saveRoster,
   saveSignup,
   updateRaid,
+  withdrawSignup,
 } from '../src/raids/commands.ts';
 import { getRaid } from '../src/raids/queries.ts';
 import { FICTIONAL, fictionalMembers, GUILD, OTHER_GUILD, PLAYERS } from './players.ts';
@@ -28,6 +29,8 @@ const eveningAfter = (now: Date, days: number) =>
 
 /** Le GM, dont les vrais comptes gèrent aussi les raids, et un officier. */
 const [GUILD_MASTER, OFFICER] = PLAYERS.map((player) => player.bnetId) as [string, string];
+/** Un simple membre, qui répond à presque tous les raids. */
+const MEMBER = PLAYERS.find(({ pseudo }) => pseudo === 'Élowën')?.bnetId;
 const OTHER_GUILD_MASTER = PLAYERS.find(({ main }) => main.guild === OTHER_GUILD)?.bnetId;
 
 type Member = (typeof PLAYERS)[number] & { userId: number };
@@ -145,6 +148,47 @@ function seedRaids(db: Db, members: Member[], now: Date) {
   const cancelled = { title: 'Hyjal, reporté', startsAt: eveningAfter(now, 3) };
   const cancelledId = open(officer, cancelled, only(1, 2, 2, 2));
   updateRaid(db, cancelledId, officer, { status: 'cancelled' }, now);
+
+  // Les semaines d'avant, pour les bilans de la guilde et de chacun. Un joueur sur trois passe son tour.
+  const inTurn =
+    (turn: number): Answer =>
+    (member) =>
+      (members.indexOf(member) + turn) % 3 === 0 ? null : member.attendance;
+  const hyjal = { title: "Sommet d'Hyjal" };
+  const depths = { ...small, title: 'Profondeurs des Saisons' };
+  const onyxia = { title: "Repaire d'Onyxia", instance: 'onyxia', raidSize: 40 } as const;
+  const history: { daysAgo: number; raid: Partial<RaidInput>; answer: Answer }[] = [
+    { daysAgo: 8, raid: hyjal, answer: asProfile },
+    { daysAgo: 12, raid: depths, answer: only(1, 2, 2, 4) },
+    { daysAgo: 15, raid: hyjal, answer: inTurn(1) },
+    { daysAgo: 22, raid: hyjal, answer: inTurn(2) },
+    { daysAgo: 24, raid: depths, answer: only(2, 2, 3, 3) },
+    { daysAgo: 29, raid: hyjal, answer: inTurn(1) },
+    { daysAgo: 36, raid: onyxia, answer: unlessAbsent },
+    { daysAgo: 43, raid: hyjal, answer: only(1, 3, 4, 6) },
+  ];
+  for (const { daysAgo, raid, answer } of history) {
+    const startsAt = eveningAfter(now, -daysAgo);
+    const at = daysAfter(now, -daysAgo - 3);
+    compose(open(officer, { ...raid, startsAt }, answer, at), officer, daysAgo !== 24, at);
+  }
+  const dropped = { ...hyjal, startsAt: eveningAfter(now, -17) };
+  const droppedId = open(officer, dropped, asProfile, daysAfter(now, -20));
+  updateRaid(db, droppedId, officer, { status: 'cancelled' }, daysAfter(now, -18));
+  // Un raid ouvert : le GM y vient avec son second personnage, et un membre se retire peu avant.
+  const openRaid = {
+    ...small,
+    title: 'Soirée découverte, déjà passée',
+    startsAt: eveningAfter(now, -10),
+    guildId: null,
+  };
+  const openRaidAt = daysAfter(now, -13);
+  const openRaidId = open(officer, openRaid, only(2, 2, 2, 2), openRaidAt);
+  const healer = { spec: 'priest-holy', attendance: 'present', comment: '' } as const;
+  const second = members.find((m) => m.userId === master)?.characters[1]?.id ?? 0;
+  saveSignup(db, openRaidId, master, { ...healer, characterId: second }, openRaidAt);
+  const threeHoursBefore = new Date(Date.parse(openRaid.startsAt) - 3 * 3_600_000);
+  withdrawSignup(db, openRaidId, idOf(MEMBER), threeHoursBefore);
 
   // Hors de l'accueil : accessible par son lien, et réservé à l'autre guilde.
   const byLink = {
